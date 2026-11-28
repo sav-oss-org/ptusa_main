@@ -127,6 +127,14 @@ class params_manager
 
         int save_params();
 
+        /// @brief Сохранение параметров с описанием причины сбоя.
+        ///
+        /// @param error [out] - описание ошибки; пусто, если
+        /// сохранение удалось.
+        ///
+        /// @return > 0 - код ошибки, 0 - ОК.
+        int save_params( std::string& error );
+
         int evaluate();
 
         enum PARAMS
@@ -150,6 +158,14 @@ class params_manager
         int get_params_change_counter() const;
 
         int get_params_save_counter() const;
+
+#ifdef PTUSA_TEST
+        void reset_params_counters()
+            {
+            params_change_counter = 0;
+            params_save_counter = 0;
+            }
+#endif
 
         /// @brief Результат инициализации параметров.
         ///

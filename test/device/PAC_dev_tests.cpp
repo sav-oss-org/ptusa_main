@@ -17,6 +17,44 @@
 using namespace ::testing;
 using B = std::byte;
 
+/// Frees the digital channel cells allocated by
+/// io_device::init_and_alloc_DO_DI(). ~io_device() frees only the channel
+/// pointer arrays, so the per-channel cells that tests allocated must be
+/// freed explicitly. The freed slots are nulled, so ~io_device() and
+/// repeated calls stay safe.
+///
+/// Call only for devices whose DO/DI cells can come solely from
+/// io_device::init_and_alloc_DO_DI(). io_device::init_channel() replaces a
+/// slot with a pointer into io_manager-owned node buffers, and deleting
+/// such a slot corrupts the heap. Never call this helper on devices whose
+/// digital channels were bound by io_device::init_channel().
+static void free_DO_DI_cells( io_device& io_dev )
+    {
+    io_device::IO_channels& do_ch = io_dev.DO_channels;
+    for ( u_int i{ 0 }; i < do_ch.count; ++i )
+        {
+        if ( nullptr != do_ch.char_read_values )
+            {
+            delete do_ch.char_read_values[ i ];
+            do_ch.char_read_values[ i ] = nullptr;
+            }
+        if ( nullptr != do_ch.char_write_values )
+            {
+            delete do_ch.char_write_values[ i ];
+            do_ch.char_write_values[ i ] = nullptr;
+            }
+        }
+    io_device::IO_channels& di_ch = io_dev.DI_channels;
+    for ( u_int i{ 0 }; i < di_ch.count; ++i )
+        {
+        if ( nullptr != di_ch.char_read_values )
+            {
+            delete di_ch.char_read_values[ i ];
+            di_ch.char_read_values[ i ] = nullptr;
+            }
+        }
+    }
+
 class iolink_dev_test : public ::testing::Test
     {
     protected:
@@ -36,7 +74,7 @@ class iolink_dev_test : public ::testing::Test
 
         void init_channels( io_device& io_dev ) const
             {
-            io_dev.init_and_alloc( 0, 0, 0, 2 );
+            io_dev.init_and_alloc_AO_AI( 0, 2 );
             io_dev.init_channel( io_device::IO_channels::CT_AI, 0, 0, 0, 1, 1 );
             }
 
@@ -781,7 +819,7 @@ void test_temperature( AI1* TE1 )
     EXPECT_EQ( TE1->get_state(), 1 );
 
     G_PAC_INFO()->emulation_off();
-    TE1->init_and_alloc( 0, 0, 0, 1 );
+    TE1->init_and_alloc_AO_AI( 0, 1 );
     TE1->init_channel( io_device::IO_channels::CT_AI, 0, 0, 0 );
     EXPECT_EQ( TE1->get_state(), 1 );
 
@@ -2250,7 +2288,7 @@ TEST( DI_signal, get_state )
     EXPECT_EQ( DI1.get_state(), 0 );
 
     G_PAC_INFO()->emulation_off();
-    DI1.init_and_alloc( 0, 1 );
+    DI1.init_and_alloc_DO_DI( 0, 1 );
     DI1.evaluate_io();
     EXPECT_EQ( DI1.get_state(), 0 );
 
@@ -2276,6 +2314,7 @@ TEST( DI_signal, get_state )
 
     DeltaMilliSecSubHooker::set_default_time();
     G_PAC_INFO()->emulation_on();
+    free_DO_DI_cells( DI1 );
     }
 
 
@@ -2598,11 +2637,12 @@ TEST( valve_DO1_DI2, get_fb_state )
     EXPECT_EQ( valve::VALVE_STATE::V_OFF, V1.get_valve_state() );
 
     G_PAC_INFO()->emulation_off();
-    V1.init_and_alloc( 1, 2 );
+    V1.init_and_alloc_DO_DI( 1, 2 );
 
     check_fb( &V1 );
 
     G_PAC_INFO()->emulation_on();
+    free_DO_DI_cells( V1 );
     }
 
 TEST( valve_DO2_DI2, valve_DO2_DI2 )
@@ -2624,7 +2664,7 @@ TEST( valve_DO2_DI2, get_fb_state )
     EXPECT_EQ( valve::VALVE_STATE::V_OFF, V1.get_valve_state() );
 
     G_PAC_INFO()->emulation_off();
-    V1.init_and_alloc( 2, 2 );
+    V1.init_and_alloc_DO_DI( 2, 2 );
 
     // Нет управления и нет обратных связей.
     EXPECT_FALSE( V1.get_fb_state() );
@@ -2654,6 +2694,7 @@ TEST( valve_DO2_DI2, get_fb_state )
     EXPECT_EQ( valve::VALVE_STATE::V_ON, V1.get_valve_state() );
 
     G_PAC_INFO()->emulation_on();
+    free_DO_DI_cells( V1 );
     }
 
 
@@ -2663,7 +2704,7 @@ TEST( valve_DO1, get_fb_state )
     EXPECT_TRUE( V1.get_fb_state() );
 
     G_PAC_INFO()->emulation_off();
-    V1.init_and_alloc( 1 );
+    V1.init_and_alloc_DO_DI( 1 );
 
     EXPECT_TRUE( V1.get_fb_state() );
     EXPECT_EQ( V1.get_state(), 0 );
@@ -2679,6 +2720,7 @@ TEST( valve_DO1, get_fb_state )
     EXPECT_FALSE( V1.get_on_fb_value() );
 
     G_PAC_INFO()->emulation_on();
+    free_DO_DI_cells( V1 );
     }
 
 
@@ -2688,7 +2730,7 @@ TEST( valve_DO1_DI1_off, get_fb_state )
     EXPECT_TRUE( V1.get_fb_state() );
 
     G_PAC_INFO()->emulation_off();
-    V1.init_and_alloc( 1, 1 );
+    V1.init_and_alloc_DO_DI( 1, 1 );
 
     // Нет обратной связи для отключенного состояния.
     EXPECT_FALSE( V1.get_fb_state() );
@@ -2700,6 +2742,7 @@ TEST( valve_DO1_DI1_off, get_fb_state )
     EXPECT_TRUE( V1.get_off_fb_value() );
 
     G_PAC_INFO()->emulation_on();
+    free_DO_DI_cells( V1 );
     }
 
 TEST( valve_DO1_DI1_off, direct_off )
@@ -2708,7 +2751,7 @@ TEST( valve_DO1_DI1_off, direct_off )
     EXPECT_EQ( V1.get_state(), valve::VALVE_STATE::V_OFF );
 
     G_PAC_INFO()->emulation_off();
-    V1.init_and_alloc( 1, 1 );
+    V1.init_and_alloc_DO_DI( 1, 1 );
     V1.set_cmd( "P_FB", 0, 1 );
 
     V1.direct_on();
@@ -2727,6 +2770,7 @@ TEST( valve_DO1_DI1_off, direct_off )
     EXPECT_EQ( V1.get_state(), valve::VALVE_STATE::V_OFF );
 
     G_PAC_INFO()->emulation_on();
+    free_DO_DI_cells( V1 );
     }
 
 TEST( valve_DO1_DI1_off, get_on_fb_value )
@@ -2748,7 +2792,7 @@ TEST( valve_DO1_DI1_on, get_fb_state )
     EXPECT_TRUE( V1.get_fb_state() );
 
     G_PAC_INFO()->emulation_off();
-    V1.init_and_alloc( 1, 1 );
+    V1.init_and_alloc_DO_DI( 1, 1 );
 
     EXPECT_TRUE( V1.get_fb_state() );
     EXPECT_FALSE( V1.get_on_fb_value() );
@@ -2759,6 +2803,7 @@ TEST( valve_DO1_DI1_on, get_fb_state )
     EXPECT_TRUE( V1.get_on_fb_value() );
 
     G_PAC_INFO()->emulation_on();
+    free_DO_DI_cells( V1 );
     }
 
 TEST( valve_DO1_DI1_on, direct_off )
@@ -2767,7 +2812,7 @@ TEST( valve_DO1_DI1_on, direct_off )
     EXPECT_EQ( V1.get_state(), valve::VALVE_STATE::V_OFF );
 
     G_PAC_INFO()->emulation_off();
-    V1.init_and_alloc( 1, 1 );
+    V1.init_and_alloc_DO_DI( 1, 1 );
     V1.set_cmd( "P_FB", 0, 1 );
 
     V1.direct_on();
@@ -2787,6 +2832,7 @@ TEST( valve_DO1_DI1_on, direct_off )
     EXPECT_EQ( V1.get_state(), valve::VALVE_STATE::V_OFF );
 
     G_PAC_INFO()->emulation_on();
+    free_DO_DI_cells( V1 );
     }
 
 TEST( valve_DO1_DI1_on, get_on_fb_value )
@@ -2820,7 +2866,7 @@ TEST( valve_mix_proof, get_fb_state )
     EXPECT_TRUE( V1.get_fb_state() );
 
     G_PAC_INFO()->emulation_off();
-    V1.init_and_alloc( 3, 2 );
+    V1.init_and_alloc_DO_DI( 3, 2 );
 
     check_fb( &V1 );
 
@@ -2836,6 +2882,7 @@ TEST( valve_mix_proof, get_fb_state )
     EXPECT_TRUE( V1.get_fb_state() );
 
     G_PAC_INFO()->emulation_on();
+    free_DO_DI_cells( V1 );
     }
 
 TEST( valve_mix_proof, direct_set_state )
@@ -2843,7 +2890,7 @@ TEST( valve_mix_proof, direct_set_state )
     valve_mix_proof V1( "V1" );
 
     G_PAC_INFO()->emulation_off();
-    V1.init_and_alloc( 3, 2 );
+    V1.init_and_alloc_DO_DI( 3, 2 );
 
     V1.set_cmd( "P_FB", 0, 1 );
     V1.direct_set_state( valve::VALVE_STATE::V_UPPER_SEAT );
@@ -2862,6 +2909,7 @@ TEST( valve_mix_proof, direct_set_state )
     EXPECT_EQ( V1.get_state(), valve::VALVE_STATE::V_ON );
 
     G_PAC_INFO()->emulation_on();
+    free_DO_DI_cells( V1 );
     }
 
 
@@ -3037,7 +3085,7 @@ TEST( valve_bottom_mix_proof, get_fb_state )
     EXPECT_TRUE( V1.get_fb_state() );
 
     G_PAC_INFO()->emulation_off();
-    V1.init_and_alloc( 3, 2 );
+    V1.init_and_alloc_DO_DI( 3, 2 );
 
     check_fb( &V1 );
 
@@ -3048,6 +3096,7 @@ TEST( valve_bottom_mix_proof, get_fb_state )
     EXPECT_TRUE( V1.get_fb_state() );
 
     G_PAC_INFO()->emulation_on();
+    free_DO_DI_cells( V1 );
     }
 
 TEST( valve_bottom_mix_proof, is_switching_off_finished )
@@ -3075,7 +3124,7 @@ TEST( valve_bottom_mix_proof, on )
     valve_bottom_mix_proof V1( "V1" );
 
     G_PAC_INFO()->emulation_off();
-    V1.init_and_alloc( 3, 2 );
+    V1.init_and_alloc_DO_DI( 3, 2 );
 
     V1.on();
     EXPECT_FALSE( V1.get_fb_state() );
@@ -3086,6 +3135,7 @@ TEST( valve_bottom_mix_proof, on )
     EXPECT_TRUE( V1.get_fb_state() );
 
     G_PAC_INFO()->emulation_on();
+    free_DO_DI_cells( V1 );
     }
 
 
@@ -3108,7 +3158,7 @@ TEST( valve_mini_flushing, get_state )
 TEST( valve_mini_flushing, get_fb_state )
     {
     valve_mini_flushing V1( "V1" );
-    V1.init_and_alloc( 2, 2 );
+    V1.init_and_alloc_DO_DI( 2, 2 );
 
     EXPECT_TRUE( V1.get_fb_state() );
 
@@ -3126,6 +3176,7 @@ TEST( valve_mini_flushing, get_fb_state )
     EXPECT_FALSE( V1.get_on_fb_value() );
 
     G_PAC_INFO()->emulation_on();
+    free_DO_DI_cells( V1 );
     }
 
 
@@ -3138,7 +3189,7 @@ TEST( valve_DO2_DI2_bistable, get_fb_state )
     EXPECT_TRUE( V1.get_off_fb_value() );
 
     G_PAC_INFO()->emulation_off();
-    V1.init_and_alloc( 2, 2 );
+    V1.init_and_alloc_DO_DI( 2, 2 );
 
     check_fb( &V1 );
 
@@ -3158,6 +3209,7 @@ TEST( valve_DO2_DI2_bistable, get_fb_state )
     EXPECT_FALSE( V1.get_off_fb_value() );
 
     G_PAC_INFO()->emulation_on();
+    free_DO_DI_cells( V1 );
     }
 
 
@@ -3223,6 +3275,61 @@ TEST( valve_iolink_shut_off_sorio, get_fb_state )
     G_PAC_INFO()->emulation_on();
     }
 
+/// @brief Проверка, что циклическое повторение уже активной команды не
+/// перезапускает таймер переключения клапана (#1414).
+///
+/// @param dev - тестируемый клапан с методом подготовки промежуточного
+///   положения prepare_intermediate_position().
+/// @param cmd - команда клапана, которую шаг операции вызывает каждый цикл.
+template < typename Dev, typename Cmd >
+void checkCyclicCommandDoesNotRestartSwitchTimer( Dev& dev, Cmd cmd )
+    {
+    G_PAC_INFO()->emulation_off();
+
+    dev.set_cmd( "P_FB", 0, 1 );       // Включаем проверку обратных связей.
+    dev.set_cmd( "P_ON_TIME", 0, 100 );// Задаем время проверки обратных связей.
+
+    // Промежуточное положение: битов крайнего положения нет.
+    dev.prepare_intermediate_position();
+
+    cmd( dev );
+    // Имитируем истечение P_ON_TIME с момента перехода команды.
+    dev.set_start_switch_time( get_millisec() - 101UL );
+
+    // Шаг операции циклически вызывает команду. Повторные вызовы при уже
+    // активной команде не должны перезапускать таймер переключения.
+    cmd( dev );
+    cmd( dev );
+
+    // P_ON_TIME истек без подтверждения крайнего положения - ошибка ОС.
+    EXPECT_EQ( valve::VALVE_STATE_EX::VX_OFF_FB_ERR, dev.get_state() );
+
+    G_PAC_INFO()->emulation_on();
+    }
+
+TEST( valve_iolink_shut_off_sorio, cyclic_on_does_not_restart_switch_timer )
+    {
+    class valve_iolink_shut_off_sorio_testable : public valve_iolink_shut_off_sorio
+        {
+        public:
+            using valve_iolink_shut_off_sorio::valve_iolink_shut_off_sorio;
+
+            void set_start_switch_time( uint32_t time )
+                {
+                start_switch_time = time;
+                }
+
+            // in_info обнулен при создании - клапан в промежуточном
+            // положении по умолчанию.
+            void prepare_intermediate_position()
+                {
+                }
+        };
+
+    valve_iolink_shut_off_sorio_testable V1( "V1" );
+    checkCyclicCommandDoesNotRestartSwitchTimer( V1,
+        []( valve_iolink_shut_off_sorio& dev ) { dev.on(); } );
+    }
 
 TEST( valve_iolink_gea_tvis_a15_ds, save_device_ex )
     {
@@ -3983,6 +4090,18 @@ class valve_iolink_mix_proof_testable : public valve_iolink_mix_proof
             {
             in_info.err = err;
             }
+
+        void set_start_switch_time( uint32_t time )
+            {
+            start_switch_time = time;
+            }
+
+        void prepare_intermediate_position()
+            {
+            in_info.st = true;
+            in_info.main = false;
+            in_info.de_en = false;
+            }
     };
 
 TEST( valve_iolink_mix_proof, get_error_description )
@@ -4079,6 +4198,47 @@ TEST( valve_iolink_mix_proof, get_state_with_feedback_enabled_and_al_error )
     G_PAC_INFO()->emulation_on();
     }
 
+TEST( valve_iolink_mix_proof, on_off_fb_values )
+    {
+    valve_iolink_mix_proof V1( "V1" );
+    G_PAC_INFO()->emulation_off();
+
+    // Открытое крайнее положение подтверждается битом main.
+    V1.direct_on();
+    V1.in_info.st = true;
+    V1.in_info.main = true;
+    V1.in_info.de_en = false;
+    EXPECT_EQ( 1, V1.get_on_fb_value() );
+    EXPECT_EQ( 0, V1.get_off_fb_value() );
+
+    // Закрытое крайнее положение подтверждается битом de_en.
+    V1.direct_off();
+    V1.in_info.main = false;
+    V1.in_info.de_en = true;
+    EXPECT_EQ( 0, V1.get_on_fb_value() );
+    EXPECT_EQ( 1, V1.get_off_fb_value() );
+
+    // Промежуточное положение - подтверждения нет.
+    V1.in_info.de_en = false;
+    EXPECT_EQ( 0, V1.get_on_fb_value() );
+    EXPECT_EQ( 0, V1.get_off_fb_value() );
+
+    G_PAC_INFO()->emulation_on();
+    }
+
+TEST( valve_iolink_mix_proof, cyclic_on_does_not_restart_switch_timer )
+    {
+    valve_iolink_mix_proof_testable V1( "V1" );
+    checkCyclicCommandDoesNotRestartSwitchTimer( V1,
+        []( valve_iolink_mix_proof& dev ) { dev.on(); } );
+    }
+
+TEST( valve_iolink_mix_proof, cyclic_open_upper_seat_does_not_restart_switch_timer )
+    {
+    valve_iolink_mix_proof_testable V1( "V1" );
+    checkCyclicCommandDoesNotRestartSwitchTimer( V1,
+        []( valve_iolink_mix_proof& dev ) { dev.open_upper_seat(); } );
+    }
 
 class valve_iolink_shut_off_thinktop_testable : public valve_iolink_shut_off_thinktop
     {
@@ -4088,6 +4248,18 @@ class valve_iolink_shut_off_thinktop_testable : public valve_iolink_shut_off_thi
         void set_err( uint16_t err )
             {
             in_info.err = err;
+            }
+
+        void set_start_switch_time( uint32_t time )
+            {
+            start_switch_time = time;
+            }
+
+        void prepare_intermediate_position()
+            {
+            in_info.st = true;
+            in_info.main = false;
+            in_info.de_en = false;
             }
     };
 
@@ -4166,6 +4338,13 @@ TEST( valve_iolink_shut_off_thinktop, get_fb_state )
     EXPECT_FALSE( V1.get_fb_state() );
 
     G_PAC_INFO()->emulation_on();
+    }
+
+TEST( valve_iolink_shut_off_thinktop, cyclic_on_does_not_restart_switch_timer )
+    {
+    valve_iolink_shut_off_thinktop_testable V1( "V1" );
+    checkCyclicCommandDoesNotRestartSwitchTimer( V1,
+        []( valve_iolink_shut_off_thinktop& dev ) { dev.on(); } );
     }
 
 
@@ -4491,7 +4670,7 @@ TEST( i_motor, get_amperage )
 TEST( motor, direct_off )
     {
     motor M1( "M1", device::DST_M_FREQ );
-    M1.init_and_alloc( 1, 1 );
+    M1.init_and_alloc_DO_DI( 1, 1 );
 
     EXPECT_EQ( M1.get_state(), 0 );
 
@@ -4506,6 +4685,7 @@ TEST( motor, direct_off )
     EXPECT_EQ( M1.get_state(), 0 );
 
     G_PAC_INFO()->emulation_on();
+    free_DO_DI_cells( M1 );
     }
 
 TEST( motor, direct_set_state )
@@ -4532,7 +4712,8 @@ TEST( motor, save_device )
     EXPECT_STREQ( "M1={M=0, ST=0, V=0, R=0, ERRT=0, P_ON_TIME=0},\n", buff );
 
     G_PAC_INFO()->emulation_off();
-    M1.init_and_alloc( 2, 1, 1 );
+    M1.init_and_alloc_DO_DI( 2, 1 );
+    M1.init_and_alloc_AO_AI( 1 );
     M1.init_channel( io_device::IO_channels::CT_AO, 0, 0, 0 );
     *M1.DI_channels.char_read_values[ 0 ] = 1;
     *M1.DO_channels.char_write_values[ 1 ] = 1;
@@ -4544,6 +4725,7 @@ TEST( motor, save_device )
 
 
     G_PAC_INFO()->emulation_on();
+    free_DO_DI_cells( M1 );
     io_manager::replace_instance( prev_mngr );
     }
 
@@ -4639,6 +4821,23 @@ TEST( motor_altivar, set_string_property )
     EXPECT_NE( nullptr, M1.get_atv() );
     }
 
+TEST( motor_altivar, set_string_property_with_port )
+    {
+    motor_altivar_linear M2( "M2" );
+    EXPECT_EQ( nullptr, M2.get_atv() );
+    M2.set_string_property( "IP", "127.0.0.2:5021" );
+    EXPECT_NE( nullptr, M2.get_atv() );
+
+    // Второй двигатель на том же адресе использует тот же узел.
+    motor_altivar_linear M2b( "M2b" );
+    M2b.set_string_property( "IP", "127.0.0.2:5021" );
+    EXPECT_NE( nullptr, M2b.get_atv() );
+
+    motor_altivar_linear M3( "M3" );
+    M3.set_string_property( "IP", "127.0.0.3:abc" );
+    EXPECT_EQ( nullptr, M3.get_atv() );
+    }
+
 TEST( motor_altivar_linear, get_linear_speed )
     {
     motor_altivar_linear m1( "M1" );
@@ -4682,6 +4881,14 @@ TEST( camera, set_string_property )
 
     test_dev.set_string_property( "IP", "127.0.0.1" );
     EXPECT_EQ( "127.0.0.1", test_dev.ip );
+
+    test_dev.set_string_property( "IP", "192.168.1.10:8080" ); // NOSONAR
+    EXPECT_EQ( "192.168.1.10", test_dev.ip );
+
+    // Порт вне допустимого диапазона - адрес не принимается,
+    // предыдущее значение сохраняется.
+    test_dev.set_string_property( "IP", "192.168.1.10:70000" ); // NOSONAR
+    EXPECT_EQ( "192.168.1.10", test_dev.ip );
     }
 
 TEST( camera, get_result )
@@ -5461,55 +5668,77 @@ TEST_F( iolink_dev_test, counter_iolink_smfx20_evaluate_io_and_getters )
     fqt1.set_article( "IFM.SMF420" );
 
     init_channels( fqt1 );
-    fqt1.AI_channels.int_read_values[ 0 ] = new int_2[ 8 ]{ 0 };
-    auto data = reinterpret_cast<std::byte*>( fqt1.AI_channels.int_read_values[ 0 ] );
+    // IFM RecordT is 144 bit: four Float32T plus 16-bit status.
+    fqt1.AI_channels.int_read_values[ 0 ] = new int_2[ 9 ]{ 0 };
+    auto data = reinterpret_cast< std::byte* >(
+        fqt1.AI_channels.int_read_values[ 0 ] );
     set_iol_state_to_OK( fqt1 );
     G_PAC_INFO()->emulation_off();
 
-    auto set_smfx20_payload = [&]( float totalizer, int16_t flow, int16_t temp,
-                                   uint16_t conductivity )
+    auto set_smfx20_payload = [ & ]( float totalizer, float flow,
+        float temp, float conductivity )
         {
-        std::memset( data, 0, 16 );
+        const float values[ 4 ] { totalizer, flow, temp,
+            conductivity };
 
-        std::memcpy( data, &totalizer, sizeof( totalizer ) );
-        std::swap( data[ 3 ], data[ 0 ] );
-        std::swap( data[ 1 ], data[ 2 ] );
+        std::memset( data, 0, 18 );
 
-        std::memcpy( data + 4, &flow, sizeof( flow ) );
-        std::swap( data[ 4 ], data[ 5 ] );
-
-        std::memcpy( data + 6, &temp, sizeof( temp ) );
-        std::swap( data[ 6 ], data[ 7 ] );
-
-        std::memcpy( data + 8, &conductivity, sizeof( conductivity ) );
-        std::swap( data[ 8 ], data[ 9 ] );
+        for ( size_t n {}; n != 4; ++ n )
+            {
+            auto field = data + 4 * n;
+            std::memcpy( field, &values[ n ], sizeof( float ) );
+            // Float32T octets come in the reversed order.
+            std::swap( field[ 0 ], field[ 3 ] );
+            std::swap( field[ 1 ], field[ 2 ] );
+            }
         };
 
     // First read initializes internal base values.
-    set_smfx20_payload( 10.0f, 0, 0, 0 );
+    set_smfx20_payload( 12.5f, 0.f, 0.f, 0.f );
     fqt1.evaluate_io();
     EXPECT_EQ( 0, fqt1.get_quantity() );
 
-    set_smfx20_payload( 20.0f, 111, 333, 250 );
+    set_smfx20_payload( 15.5f, 3.25f, 21.5f, 4.56f );
     fqt1.evaluate_io();
 
-    EXPECT_EQ( counter_iolink::mL_in_L * 10, fqt1.get_quantity() );
-    EXPECT_FLOAT_EQ( 20.0f, fqt1.get_raw_value() );
-    EXPECT_NEAR( 11.1f, fqt1.get_flow(), 0.01f );
-    EXPECT_FLOAT_EQ( 33.3f, fqt1.get_temperature() );
-    EXPECT_FLOAT_EQ( 250.0f, fqt1.get_conductivity() );
+    // Totalizer delta 3 m^3 = 3000 l; the external
+    // interface reports liters.
+    EXPECT_EQ( 3000, fqt1.get_quantity() );
+    EXPECT_NEAR( 3000.f, fqt1.get_value(), 0.001f );
+    EXPECT_EQ( 3000, fqt1.get_abs_quantity() );
+    EXPECT_FLOAT_EQ( 15500.f, fqt1.get_raw_value() );
+    EXPECT_FLOAT_EQ( 3.25f, fqt1.get_flow() );
+    EXPECT_FLOAT_EQ( 21.5f, fqt1.get_temperature() );
+    EXPECT_NEAR( 45.6f, fqt1.get_conductivity(), 0.001f );
+
+    // NoData (3.30e38) and UL/OL (2.65e38) keep the last valid
+    // measurements.
+    set_smfx20_payload( 3.30e38f, -2.65e38f, 2.65e38f, 3.30e38f );
+    fqt1.evaluate_io();
+
+    EXPECT_FLOAT_EQ( 15500.f, fqt1.get_raw_value() );
+    EXPECT_FLOAT_EQ( 3.25f, fqt1.get_flow() );
+    EXPECT_FLOAT_EQ( 21.5f, fqt1.get_temperature() );
+    EXPECT_NEAR( 45.6f, fqt1.get_conductivity(), 0.001f );
 
     fqt1.set_cmd( "C", 0, 321.0 );
     fqt1.set_cmd( "F", 0, 9.9 );
     fqt1.set_cmd( "T", 0, 4.2 );
 
-    EXPECT_FLOAT_EQ( 321.0f, fqt1.get_conductivity() );
+    EXPECT_NEAR( 321.0f, fqt1.get_conductivity(), 0.01f );
     EXPECT_NEAR( 9.9f, fqt1.get_flow(), 0.01f );
-    EXPECT_FLOAT_EQ( 4.2f, fqt1.get_temperature() );
+    EXPECT_NEAR( 4.2f, fqt1.get_temperature(), 0.01f );
+
+    // The external counter value and its absolute
+    // counterpart are set in liters too.
+    fqt1.set_cmd( "V", 0, 4321.0 );
+    EXPECT_NEAR( 4321.f, fqt1.get_value(), 0.01f );
+    fqt1.set_cmd( "ABS_V", 0, 8765.0 );
+    EXPECT_EQ( 8765, fqt1.get_abs_quantity() );
 
     std::array<char, 300> buff{};
     fqt1.save_device( buff.data() );
-    EXPECT_THAT( std::string( buff.data() ), HasSubstr( "C=321" ) );
+    EXPECT_THAT( std::string( buff.data() ), HasSubstr( "C=321.0" ) );
     EXPECT_THAT( std::string( buff.data() ), HasSubstr( "F=9.90" ) );
     EXPECT_THAT( std::string( buff.data() ), HasSubstr( "T=4.2" ) );
 
@@ -5720,6 +5949,56 @@ TEST( wages_eth, evaluate_io )
 
     w2.evaluate();
     EXPECT_EQ( 0, w2.get_wages_value() );
+    }
+
+TEST( wages_eth, parse_ip_address )
+    {
+    std::string ip;
+    unsigned int port = 0;
+
+    ASSERT_TRUE( wages_eth::parse_ip_address( "192.168.1.1", ip, port ) );
+    EXPECT_EQ( "192.168.1.1", ip );
+    EXPECT_EQ( 1001u, port );
+
+    ASSERT_TRUE( wages_eth::parse_ip_address( "192.168.1.1:8888", ip, port ) );
+    EXPECT_EQ( "192.168.1.1", ip );
+    EXPECT_EQ( 8888u, port );
+
+    ASSERT_TRUE( wages_eth::parse_ip_address( "192.168.1.1:65535", ip, port ) );
+    EXPECT_EQ( 65535u, port );
+
+    EXPECT_FALSE( wages_eth::parse_ip_address( "192.168.1.1:", ip, port ) );
+    EXPECT_FALSE( wages_eth::parse_ip_address( "192.168.1.1:0", ip, port ) );
+    EXPECT_FALSE( wages_eth::parse_ip_address( "192.168.1.1:65536", ip, port ) );
+    EXPECT_FALSE( wages_eth::parse_ip_address( "192.168.1.1:abc", ip, port ) );
+    EXPECT_FALSE( wages_eth::parse_ip_address( "192.168.1.1:8888:1", ip, port ) );
+
+    // Парсер в базовом классе device принимает порт по умолчанию.
+    ASSERT_TRUE( device::parse_ip_address( "10.0.0.1", ip, port, 502 ) );
+    EXPECT_EQ( "10.0.0.1", ip );
+    EXPECT_EQ( 502u, port );
+
+    ASSERT_TRUE( device::parse_ip_address( "10.0.0.1:8888", ip, port, 502 ) );
+    EXPECT_EQ( 8888u, port );
+    }
+
+TEST( wages_eth, set_ip_with_port )
+    {
+    wages_eth w1( "W1" );
+    w1.set_string_property( "IP", "192.168.1.1:8888" ); // NOSONAR
+    w1.evaluate_io();
+    EXPECT_EQ( 0.0f, w1.get_value() );
+    }
+
+TEST( wages_eth, set_invalid_ip )
+    {
+    wages_eth w1( "W1" );
+
+    // Некорректный адрес не создает узел, evaluate_io работает
+    // и без узла.
+    w1.set_string_property( "IP", "192.168.1.1:0" ); // NOSONAR
+    w1.evaluate_io();
+    EXPECT_EQ( 0.0f, w1.get_value() );
     }
 
 TEST( wages_eth, get_value )
@@ -7477,7 +7756,7 @@ class DO1_test : public ::testing::Test
             mngr.add_node( 0, io_manager::io_node::TYPES::PHOENIX_BK_ETH,
                 1, "127.0.0.1", "A100", 1, 0, 0, 0, 0, 0 );
 
-            dev.init_and_alloc( 1, 0, 0, 0 );
+            dev.init_and_alloc_DO_DI( 1, 0 );
             dev.init_channel( io_device::IO_channels::CT_DO, 0, 0, 0 );
 
             // Set DO channel value to 1.

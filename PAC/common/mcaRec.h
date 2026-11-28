@@ -52,7 +52,7 @@ class TRecipeManager
         RV_RET_STOP,	//объем до конца V1 для остановки возвратного насоса
         RV_V_RAB_ML,   //количество литров выше среднего уровня при котором заканчивается заполнение бачка циркуляции
         RV_V_RET_DEL,	//через сколько литров после начала подачи V2 включать возвратный насос
-        RV_TM_OP,	//время циркуляции при ополаскивании (операции не используются)
+        RV_SIGNAL_PUMP_RUNNING,	//номер DO сигнала "подающий насос включен" (0 - сигнал не используется)
         RV_TM_S,	//время циркуляции на щелочи
         RV_TM_K,	//время циркуляции на кислоте
         RV_TM_S_SK,	//время циркуляции на щелочи при мойке кислота+щелочь
@@ -153,6 +153,10 @@ class TRecipeManager
     private:
         ///@brief Флаг, сигнализирующий об изменении параметров рецепта
         int recipechanged;
+        ///@brief Номер (+1) рецепта, сброшенного
+        /// за последний вызов EvalRecipe()
+        /// или обнуленного; см. ConsumeResetFlag().
+        int resetFlag{ 0 };
         uint32_t recipechangechecktime;
         int lineNo;
         int currentRecipe;
@@ -268,6 +272,12 @@ class TRecipeManager
         /// @param recipeNo Номер рецепта
         /// @return   int 0 - ошибка !0 - ОК
         int ResetRecipeToDefaults(int recipeNo);
+        /// @fn  int TRecipeManager::ConsumeResetFlag()
+        /// @brief Возвращает номер (+1) последнего
+        /// сброшенного или обнулённого рецепта
+        /// и сбрасывает флаг.
+        /// @return Номер рецепта (+1), 0 - сброса не было
+        int ConsumeResetFlag();
         /// @fn  void TRecipeManager::LoadRecipeName()
         /// @brief Обновляет имя рецепта из энергонезависимой памяти
         /// @return   void

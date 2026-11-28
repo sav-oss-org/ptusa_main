@@ -24,10 +24,21 @@ params_manager::params_manager(): par( 0 ), project_id( 0 )
     {
     last_idx = 0;
 
+#ifdef PAC_PLCNEXT
+    // Прошивка начиная с версии 2025.0 предоставляет приложениям для
+    // записей постоянный каталог /opt/plcnext/custom - см. справку
+    // PLCnext Engineer, тему FILE_OPEN. Запись в /opt/main для логики
+    // недоступна, что проверено на контроллере AXC F 2152.
+    CRC_mem = new SRAM( "/opt/plcnext/custom/nvram.bin",
+        static_cast<size_t>( CONSTANTS::C_SYS_MEM_SIZE ) );
+    params_mem = new SRAM( "/opt/plcnext/custom/eeprom.bin",
+        static_cast<size_t>( CONSTANTS::C_TOTAL_PARAMS_SIZE ) );
+#else
     CRC_mem = new SRAM( "./nvram.bin",
         static_cast<size_t>( CONSTANTS::C_SYS_MEM_SIZE ) );
     params_mem = new SRAM( "./eeprom.bin",
         static_cast<size_t>( CONSTANTS::C_TOTAL_PARAMS_SIZE ) );
+#endif // PAC_PLCNEXT
     }
 //-----------------------------------------------------------------------------
 u_int_2 params_manager::solve_CRC()
@@ -239,18 +250,26 @@ params_manager::~params_manager()
 //-----------------------------------------------------------------------------
 int params_manager::save_params()
     {
+    std::string error;
+
+    return save_params( error );
+    }
+//-----------------------------------------------------------------------------
+int params_manager::save_params( std::string& error )
+    {
+    error.clear();
+
     const auto CRC = solve_CRC();
     constexpr std::size_t OFFSET = sizeof( last_idx );
     std::memcpy( CRC_mem->get_data() + OFFSET, &CRC, sizeof( CRC ) );
-    auto res = CRC_mem->safe_save();
-    if ( res != 0 )
+
+    for ( i_memory* mem : { CRC_mem, params_mem } )
         {
-        return res;
-        }
-    res = params_mem->safe_save();
-    if ( res != 0 )
-        {
-        return res;
+        if ( const auto res = mem->safe_save(); res != 0 )
+            {
+            error = mem->get_last_error();
+            return res;
+            }
         }
 
     is_changed = false;
@@ -278,7 +297,7 @@ int params_manager::evaluate()
             // Проверка на наличие свободного места в файловой системе.
             std::error_code ec;
             if ( const auto AVAILABLE_SPACE = std::filesystem::space(
-                std::filesystem::current_path(), ec ).available,
+                params_mem->get_directory(), ec ).available,
                 SPACE_LIMIT = static_cast<uintmax_t>(
                     CONSTANTS::C_TOTAL_PARAMS_SIZE );
                 AVAILABLE_SPACE < SPACE_LIMIT )
