@@ -26,7 +26,7 @@ rem Из Visual Studio: цель CMake "acf_package" в CMake Targets View
 rem (адрес — переменная PTUSA_APP_HOST пресета/кэша).
 rem
 rem Из консоли CMake:
-rem     cmake --build --preset build-windows-AXCF2000EA-2026-LTS-Debug --target acf_package
+rem     cmake --build --preset build-windows-AXCF2000-2026-LTS-Acf-Debug --target acf_package
 
 setlocal
 set "CFG=%~1"

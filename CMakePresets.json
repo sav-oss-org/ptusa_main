@@ -99,34 +99,6 @@
       }
     },
     {
-      "name": "build-windows-AXCF2000EA-2026-LTS-Release",
-      "displayName": "Windows AXCF2000EA 2026 LTS Release",
-      "description": "ACF-приложение (PAC_PC) + библиотека PLCnext Engineer (PAC_PLCNEXT)",
-      "inherits": "windows-AXCF-default",
-      "environment": {
-        "ARP_DEVICE": "AXCF2000EA",
-        "ARP_DEVICE_VERSION": "2026.0.4 LTS (26.0.4.13)",
-        "ARP_DEVICE_SHORT_VERSION": "2026.0",
-        "ARP_SDK_PACKAGE_NAME": "x86_64-w64-mingw32"
-      },
-      "cacheVariables": {
-        "BUILD_TESTING": "OFF",
-        "LUASQL_DRIVERS": "none"
-      }
-    },
-    {
-      "name": "build-windows-AXCF2000EA-2026-LTS-Debug",
-      "displayName": "Windows AXCF2000EA 2026 LTS Debug",
-      "description": "ACF-приложение (PAC_PC) + библиотека PLCnext Engineer (PAC_PLCNEXT) — для отладки на контроллере",
-      "inherits": "build-windows-AXCF2000EA-2026-LTS-Release",
-      "cacheVariables": {
-        "CMAKE_BUILD_TYPE": "Debug",
-        "PTUSA_APP_EXEC_ARGS": "-d main.plua"
-      }
-    },
-
-
-    {
       "name": "build-windows-AXCF2000-2026-LTS-Release",
       "displayName": "Windows AXCF2000 2026 LTS Release",
       "description": "Using Windows OS",
@@ -136,6 +108,25 @@
         "ARP_DEVICE_VERSION": "2026.0.4 LTS (26.0.4.13)",
         "ARP_DEVICE_SHORT_VERSION": "2026.0",
         "ARP_SDK_PACKAGE_NAME": "x86_64-w64-mingw32"
+      }
+    },
+    {
+      "name": "build-windows-AXCF2000-2026-LTS-Acf-Release",
+      "displayName": "Windows AXCF2000EA 2026 LTS ACF Release",
+      "description": "ACF application (PAC_PC): ptusa_main and *.app packaging only",
+      "inherits": "ACF-default",
+      "cacheVariables": {
+        "PTUSA_APP_EXEC_ARGS": "main.plua"
+      }
+    },
+    {
+      "name": "build-windows-AXCF2000-2026-LTS-Acf-Debug",
+      "displayName": "Windows AXCF2000EA 2026 LTS ACF Debug",
+      "description": "ACF application (PAC_PC) with symbols for on-device debugging",
+      "inherits": "build-windows-AXCF2000-2026-LTS-Acf-Release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "PTUSA_APP_EXEC_ARGS": "-d main.plua"
       }
     },
 
@@ -261,6 +252,33 @@
       }
     },
     {
+      "name": "ACF-default",
+      "hidden": true,
+      "generator": "MinGW Makefiles",
+      "binaryDir": "${sourceDir}/bin/build/AXCF2000-Acf",
+      "environment": {
+        "PLCNEXT_SDK_ROOT": "c:/CLI/sdks/AXCF2000EA/2026.0"
+      },
+      "cacheVariables": {
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/bin/install",
+        "CMAKE_TOOLCHAIN_FILE": {
+          "value": "$env{PLCNEXT_SDK_ROOT}/toolchain.cmake",
+          "type": "FILEPATH"
+        },
+        "CMAKE_MAKE_PROGRAM": "c:/CLI/sdks/AXCF2000EA/2026.0/sysroots/x86_64-w64-mingw32/usr/bin/make.exe",
+        "CMAKE_INTERPROCEDURAL_OPTIMIZATION": "OFF",
+        "BUILD_TESTING": "OFF",
+        "LUASQL_DRIVERS": "none",
+        "PTUSA_ACF_DEVICE": "AXCF2000EA",
+        "PTUSA_ACF_DEVICE_VERSION": "26.0.4.13"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
+    },
+    {
       "name": "AXCF-default",
       "hidden": true,
       "generator": "Ninja",
@@ -327,6 +345,18 @@
       "displayName": "AXCF2000 2026 LTS",
       "configurePreset": "build-windows-AXCF2000-2026-LTS-Release"
     },
+    {
+      "name": "build-windows-AXCF2000-2026-LTS-Acf-Release",
+      "displayName": "AXCF2000EA 2026 LTS ACF",
+      "configurePreset": "build-windows-AXCF2000-2026-LTS-Acf-Release",
+      "targets": ["ptusa_main"]
+    },
+    {
+      "name": "build-windows-AXCF2000-2026-LTS-Acf-Debug",
+      "displayName": "AXCF2000EA 2026 LTS ACF Debug",
+      "configurePreset": "build-windows-AXCF2000-2026-LTS-Acf-Debug",
+      "targets": ["ptusa_main"]
+    },
 
 
     {
@@ -338,16 +368,6 @@
       "name": "build-windows-AXCF2152-2026-LTS-Release",
       "displayName": "AXCF2152 2026 LTS",
       "configurePreset": "build-windows-AXCF2152-2026-LTS-Release"
-    },
-    {
-      "name": "build-windows-AXCF2000EA-2026-LTS-Release",
-      "displayName": "AXCF2000EA 2026 LTS",
-      "configurePreset": "build-windows-AXCF2000EA-2026-LTS-Release"
-    },
-    {
-      "name": "build-windows-AXCF2000EA-2026-LTS-Debug",
-      "displayName": "AXCF2000EA 2026 LTS Debug",
-      "configurePreset": "build-windows-AXCF2000EA-2026-LTS-Debug"
     },
 
 

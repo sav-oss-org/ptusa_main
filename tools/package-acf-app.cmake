@@ -8,7 +8,7 @@
 # Запуск (обычно через цель acf_package, но можно и вручную; значения -D
 # с точками обязательно брать в кавычки из PowerShell):
 #   cmake "-DCFG=Debug" "-DVERSION=1.0.2" "-DHOST=192.0.2.10" ^
-#         "-DBUILD_DIR=P:/ptusa_main/bin/build/AXCF2000EA_2026.0" ^
+#         "-DBUILD_DIR=P:/ptusa_main/bin/build/AXCF2000-Acf" ^
 #         -P P:/ptusa_main/tools/package-acf-app.cmake
 #
 # Источники параметров (по убыванию приоритета):
@@ -52,7 +52,7 @@ endif()
 get_filename_component(SRC "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 
 if(NOT DEFINED BUILD_DIR OR BUILD_DIR STREQUAL "")
-    set(BUILD_DIR "${SRC}/bin/build/AXCF2000EA_2026.0")
+    set(BUILD_DIR "${SRC}/bin/build/AXCF2000-Acf")
 endif()
 if(NOT DEFINED BINARY OR BINARY STREQUAL "")
     set(BINARY "${BUILD_DIR}/${CFG}/ptusa_main")
@@ -88,7 +88,9 @@ set(FIRMWARE "$ENV{IOL_FIRMWARE}")
 if(FIRMWARE STREQUAL "")
     set(FIRMWARE "26.0.0")
 endif()
-set(DEVICE_DIR "AXCF2000EA_26.0.4.13")
+if(NOT DEFINED DEVICE_DIR OR DEVICE_DIR STREQUAL "")
+    set(DEVICE_DIR "AXCF2000EA_26.0.4.13")
+endif()
 
 # --- проверки --------------------------------------------------------------
 if(NOT EXISTS "${BINARY}")
