@@ -3,7 +3,8 @@
 #
 # Один упаковщик и три режима (переменная IOL_MODE, по умолчанию remote):
 #   check  - квадлет, манифест и проверки, без контроллера и SDK;
-#   local  - образ на Linux-машине (ещё не реализован);
+#   local  - образ и пакет на Linux: SDK, tar, sha256sum,
+#            mksquashfs; SSH не нужен;
 #   remote - образ и пакет на контроллере.
 #
 # Применение:
@@ -15,6 +16,7 @@
 # Аргументы бинарника и версии обязательны во всех режимах.
 # Файл бинарника нужен в local и remote; режиму check хватает имени.
 # IOL_DRYRUN=1 отключает проверку файла бинарника и каталога SDK.
+# В режиме local значение IOL_DRYRUN=1 завершает сценарий с ошибкой.
 #
 # Переменные окружения:
 #   IOL_MODE         check, local или remote (по умолчанию remote)
@@ -63,20 +65,30 @@ usage() {
 }
 
 # Собирает корень образа в каталоге из аргумента: бинарник, библиотеки
-# SDK и файл resolv.conf. Функция нужна режиму local.
+# SDK и файл resolv.conf. Копирование идёт по содержимому ссылок.
+# Библиотека ищется в lib, затем в usr/lib. Все пять обязательны.
+# Режим local вызывает prepare_image.
 # Режим remote собирает корень образа на контроллере и функцию не вызывает.
 prepare_image() {
     image_dir=$1
+    image_root=$SDK/sysroots/cortexa53-crypto-pxc-linux
     mkdir -p "$image_dir/lib" "$image_dir/usr/lib" "$image_dir/etc"
-    cp "$BINARY" "$image_dir/$NAME"
+    cp -L "$BINARY" "$image_dir/$NAME"
     for image_lib in ld-linux-aarch64.so.1 libc.so.6 libm.so.6 \
             libstdc++.so.6 libgcc_s.so.1; do
-        if [ -f "$LIBS/$image_lib" ]; then
-            cp "$LIBS/$image_lib" "$image_dir/lib/$image_lib"
-            cp "$LIBS/$image_lib" "$image_dir/usr/lib/$image_lib"
-        else
-            echo '   Нет библиотеки '"$image_lib"'.'
+        image_found=
+        for image_base in "$image_root/lib" "$image_root/usr/lib"; do
+            if [ -f "$image_base/$image_lib" ]; then
+                image_found=$image_base/$image_lib
+                break
+            fi
+        done
+        if [ -z "$image_found" ]; then
+            echo 'Не найдена библиотека '"$image_lib"'.' >&2
+            exit 1
         fi
+        cp -L "$image_found" "$image_dir/lib/$image_lib"
+        cp -L "$image_found" "$image_dir/usr/lib/$image_lib"
     done
     printf 'nameserver 127.0.0.1\n' >"$image_dir/etc/resolv.conf"
 }
@@ -303,6 +315,168 @@ check_package() {
     return 0
 }
 
+# Завершает сценарий, если команда отсутствует в PATH.
+require_tool() {
+    req_name=$1
+    req_pkg=$2
+    if command -v "$req_name" >/dev/null 2>&1; then
+        return 0
+    fi
+    echo 'Не найдена команда '"$req_name"' (пакет '"$req_pkg"').' >&2
+    exit 1
+}
+
+# Пишет дайджест SHA-256 файла в переменную sha_digest.
+# Сбой sha256sum или чужой формат завершают сценарий.
+read_sha256() {
+    sha_src=$1
+    sha256sum "$sha_src" >"$WORK/oci/sha.tmp"
+    sha_digest=$(cut -d' ' -f1 <"$WORK/oci/sha.tmp")
+    case $sha_digest in
+        ''|*[!0-9a-f]*)
+            echo 'Не удалось получить дайджест SHA-256.' >&2
+            exit 1
+            ;;
+    esac
+    sha_len=$(printf '%s' "$sha_digest" | wc -c)
+    sha_len=$(printf '%s' "$sha_len" | tr -d '[:space:]')
+    if [ "$sha_len" != 64 ]; then
+        echo 'Не удалось получить дайджест SHA-256.' >&2
+        exit 1
+    fi
+}
+
+# Пишет размер файла в байтах в переменную file_size.
+read_size() {
+    size_src=$1
+    file_size=$(wc -c <"$size_src")
+    file_size=$(printf '%s' "$file_size" | tr -d '[:space:]')
+    case $file_size in
+        ''|*[!0-9]*)
+            echo 'Не удалось получить размер файла.' >&2
+            exit 1
+            ;;
+    esac
+}
+
+# Собирает образ OCI и пакет приложения на Linux.
+build_local_package() {
+    echo '1. Собираю образ локально'
+    mkdir -p "$WORK/image" "$WORK/oci/layout/blobs/sha256"
+    prepare_image "$WORK/image"
+    chmod 755 "$WORK/image/$NAME"
+    for image_lib in ld-linux-aarch64.so.1 libc.so.6 libm.so.6 \
+            libstdc++.so.6 libgcc_s.so.1; do
+        for image_sub in lib usr/lib; do
+            image_path=$WORK/image/$image_sub/$image_lib
+            if [ ! -f "$image_path" ]; then
+                continue
+            fi
+            if [ "$image_lib" = ld-linux-aarch64.so.1 ]; then
+                chmod 755 "$image_path"
+            else
+                chmod 644 "$image_path"
+            fi
+        done
+    done
+    tar --owner=0 --group=0 --numeric-owner \
+        -cf "$WORK/oci/layer.tar" -C "$WORK/image" .
+    read_sha256 "$WORK/oci/layer.tar"
+    oci_layer_digest=$sha_digest
+    read_size "$WORK/oci/layer.tar"
+    oci_layer_size=$file_size
+    cat >"$WORK/oci/config.json" <<EOF
+{
+  "architecture": "arm64",
+  "os": "linux",
+  "config": {
+    "Entrypoint": [ "/$NAME" ]
+  },
+  "rootfs": {
+    "type": "layers",
+    "diff_ids": [ "sha256:$oci_layer_digest" ]
+  },
+  "history": [
+    { "created_by": "mkapp-pac.sh" }
+  ]
+}
+EOF
+    read_sha256 "$WORK/oci/config.json"
+    oci_config_digest=$sha_digest
+    read_size "$WORK/oci/config.json"
+    oci_config_size=$file_size
+    cat >"$WORK/oci/manifest.json" <<EOF
+{
+  "schemaVersion": 2,
+  "mediaType": "application/vnd.oci.image.manifest.v1+json",
+  "config": {
+    "mediaType": "application/vnd.oci.image.config.v1+json",
+    "digest": "sha256:$oci_config_digest",
+    "size": $oci_config_size
+  },
+  "layers": [
+    {
+      "mediaType": "application/vnd.oci.image.layer.v1.tar",
+      "digest": "sha256:$oci_layer_digest",
+      "size": $oci_layer_size
+    }
+  ]
+}
+EOF
+    read_sha256 "$WORK/oci/manifest.json"
+    oci_manifest_digest=$sha_digest
+    read_size "$WORK/oci/manifest.json"
+    oci_manifest_size=$file_size
+    cat >"$WORK/oci/layout/index.json" <<EOF
+{
+  "schemaVersion": 2,
+  "manifests": [
+    {
+      "mediaType": "application/vnd.oci.image.manifest.v1+json",
+      "digest": "sha256:$oci_manifest_digest",
+      "size": $oci_manifest_size,
+      "annotations": {
+        "org.opencontainers.image.ref.name": "localhost/$NAME:$VERSION"
+      }
+    }
+  ]
+}
+EOF
+    printf '%s\n' '{"imageLayoutVersion":"1.0.0"}' \
+        >"$WORK/oci/layout/oci-layout"
+    cp "$WORK/oci/layer.tar" \
+        "$WORK/oci/layout/blobs/sha256/$oci_layer_digest"
+    cp "$WORK/oci/config.json" \
+        "$WORK/oci/layout/blobs/sha256/$oci_config_digest"
+    cp "$WORK/oci/manifest.json" \
+        "$WORK/oci/layout/blobs/sha256/$oci_manifest_digest"
+    # Каталог layout отделён от временных json и layer.tar,
+    # поэтому в архиве только oci-layout, index.json и blobs.
+    oci_tar_out=$WORK/app/$NAME-oci.tar
+    case $oci_tar_out in
+        /*)
+            ;;
+        *)
+            oci_tar_out=$(pwd)/$oci_tar_out
+            ;;
+    esac
+    (
+        cd "$WORK/oci/layout"
+        tar --owner=0 --group=0 --numeric-owner \
+            -cf "$oci_tar_out" oci-layout index.json blobs
+    )
+    oci_image_id=$(printf '%s' "$oci_config_digest" | cut -c1-12)
+    write_manifest "$oci_image_id"
+    check_package || exit 1
+    echo '2. Пакую squashfs'
+    mkdir -p "$OUT"
+    rm -f "$OUT/$NAME-$VERSION.app"
+    mksquashfs "$WORK/app" "$OUT/$NAME-$VERSION.app" \
+        -comp gzip -b 131072 -noappend -all-root >/dev/null
+    echo '3. Готово: '"$OUT/$NAME-$VERSION.app"
+    echo '   Установка: WBM → System → App management → Install.'
+}
+
 case $MODE in
     check|local|remote)
         ;;
@@ -320,6 +494,23 @@ fi
 if [ -z "$IDENTIFIER" ]; then
     echo 'Не задан IOL_IDENTIFIER (14 цифр).'
     exit 1
+fi
+
+# Сообщение о Linux раньше проверки SDK: на Windows причина одна.
+if [ "$MODE" = local ]; then
+    if [ "$DRYRUN" = 1 ]; then
+        echo 'Сухой прогон в режиме local не поддерживается:' \
+            'для проверки без сборки нужен IOL_MODE=check.' >&2
+        exit 1
+    fi
+    host_os=$(uname -s)
+    if [ "$host_os" != Linux ]; then
+        echo 'Режим local требует Linux (tar, mksquashfs, права POSIX).' >&2
+        exit 1
+    fi
+    require_tool tar tar
+    require_tool sha256sum coreutils
+    require_tool mksquashfs squashfs-tools
 fi
 
 need_sdk=0
@@ -346,7 +537,14 @@ if [ "$need_sdk" = 1 ]; then
         echo 'Не задан IOL_SDK (каталог PLCnext SDK).'
         exit 1
     fi
-    if [ ! -d "$LIBS" ]; then
+    if [ "$MODE" = local ]; then
+        sdk_lib=$SDK/sysroots/cortexa53-crypto-pxc-linux/lib
+        sdk_usr=$SDK/sysroots/cortexa53-crypto-pxc-linux/usr/lib
+        if [ ! -d "$sdk_lib" ] && [ ! -d "$sdk_usr" ]; then
+            echo 'В SDK нет каталога lib и каталога usr/lib в sysroot.' >&2
+            exit 1
+        fi
+    elif [ ! -d "$LIBS" ]; then
         echo 'В SDK нет каталога sysroots/cortexa53-crypto-pxc-linux/usr/lib.'
         exit 1
     fi
@@ -356,11 +554,6 @@ if [ "$need_ssh" = 1 ]; then
         echo 'Не заданы IOL_SSH и IOL_SCP (команды подключения к контроллеру).'
         exit 1
     fi
-fi
-
-if [ "$MODE" = local ]; then
-    echo 'Режим local ещё не реализован.' >&2
-    exit 1
 fi
 
 case $WORK in
@@ -378,6 +571,11 @@ if [ "$MODE" = check ]; then
     write_manifest '000000000000'
     check_package || exit 1
     echo 'Проверка пакета пройдена: '"$WORK/app"'.'
+    exit 0
+fi
+
+if [ "$MODE" = local ]; then
+    build_local_package
     exit 0
 fi
 

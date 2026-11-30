@@ -31,6 +31,7 @@ set(IOL_SSH_KEY "${HOME_DIR}/.ssh/axcf.ppk")
 #set(IOL_EXEC_ARGS "-d main.plua")
 
 # Режим упаковки: check, local или remote (по умолчанию remote).
+# Режим local работает только на Linux.
 #set(IOL_MODE "remote")
 
 # Полные команды подключения — вместо HOST+KEY (например, если нужен пароль):

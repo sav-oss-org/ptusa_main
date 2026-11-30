@@ -4,7 +4,7 @@
 # tools/local-settings.cmake, затем окружение IOL_MODE.
 # По умолчанию режим remote.
 #   check  - квадлет, манифест и проверки, без контроллера;
-#   local  - образ на Linux (ещё не реализован);
+#   local  - образ и пакет на Linux (SDK, tar, sha256sum, mksquashfs);
 #   remote - образ и пакет на контроллере.
 #
 # Рабочий каталог: -DWORK_DIR или окружение IOL_WORK.
@@ -107,6 +107,12 @@ if(NOT DEFINED MODE OR MODE STREQUAL "")
     else()
         set(MODE "remote")
     endif()
+endif()
+
+# На Windows режим local останавливается до проверок бинарника и SDK.
+if(MODE STREQUAL "local" AND NOT CMAKE_HOST_UNIX)
+    message(FATAL_ERROR
+        "Режим local требует Linux (tar, mksquashfs, права POSIX).")
 endif()
 
 # Рабочий каталог необязателен: -DWORK_DIR или окружение IOL_WORK.
@@ -242,7 +248,7 @@ message(STATUS "Exec:          ${EXEC_ARGS}")
 
 # --- упаковка --------------------------------------------------------------
 # Упаковщик лежит рядом (tools/mkapp-pac.sh).
-# Режим remote кладёт пакет в bin/apps.
+# Режимы remote и local кладут пакет в bin/apps.
 execute_process(
     COMMAND "${SH}" "tools/mkapp-pac.sh" "${BINARY_POSIX}" "${VERSION}"
     WORKING_DIRECTORY "${SRC}"
@@ -261,6 +267,7 @@ if("$ENV{IOL_DRYRUN}" STREQUAL "1")
     return()
 endif()
 
+# Режимы remote и local: пакет в bin/apps и в каталоге установки.
 set(APP "${SRC}/bin/apps/${NAME}-${VERSION}.app")
 if(NOT EXISTS "${APP}")
     message(FATAL_ERROR "Пакет не создан: ${APP}")
