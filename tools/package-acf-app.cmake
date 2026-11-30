@@ -1,22 +1,27 @@
-# Упаковка приложения ACF (*.app) для AXC F 2000 EA.
+# Упаковка пакета приложения ACF (*.app) для AXC F 2000 EA.
 #
-# Образ и squashfs собираются НА КОНТРОЛЛЕРЕ скриптом
-# tools/mkapp-pac.sh (лежит рядом, внешних репозиториев не требует),
-# поэтому нужен SSH-доступ. Готовый пакет кладётся в bin/apps и
-# bin/install/<устройство>/<конфигурация>/app.
+# Режим задаётся так: -DMODE, затем IOL_MODE из
+# tools/local-settings.cmake, затем окружение IOL_MODE.
+# По умолчанию режим remote.
+#   check  - квадлет, манифест и проверки, без контроллера;
+#   local  - образ на Linux (ещё не реализован);
+#   remote - образ и пакет на контроллере.
 #
-# Запуск (обычно через цель acf_package, но можно и вручную; значения -D
-# с точками обязательно брать в кавычки из PowerShell):
+# Рабочий каталог: -DWORK_DIR или окружение IOL_WORK.
+# При IOL_DRYRUN=1 каталог SDK и SSH не требуются.
+#
+# Запуск (обычно через цель acf_package; в PowerShell значения -D
+# с точками берутся в кавычки):
 #   cmake "-DCFG=Debug" "-DVERSION=1.0.2" "-DHOST=192.0.2.10" ^
-#         "-DBUILD_DIR=P:/ptusa_main/bin/build/AXCF2000-Acf" ^
-#         -P P:/ptusa_main/tools/package-acf-app.cmake
+#       "-DMODE=remote" ^
+#       "-DBUILD_DIR=P:/ptusa_main/bin/build/AXCF2000-Acf" ^
+#       -P P:/ptusa_main/tools/package-acf-app.cmake
 #
 # Источники параметров (по убыванию приоритета):
-#   1) -D<ИМЯ>=... в командной строке (пресет/цель задают -DHOST/-DKEY);
-#   2) tools/local-settings.cmake — локальный файл, НЕ в git:
-#      set(IOL_HOST "..."), set(IOL_SSH_KEY "..."), set(IOL_SDK "...") и т.д.;
-#   3) переменные окружения IOL_HOST, IOL_SSH_KEY, IOL_SSH, IOL_SCP,
-#      IOL_SDK, IOL_IDENTIFIER, IOL_EXEC_ARGS, IOL_DRYRUN;
+#   1) -D<ИМЯ>=... в командной строке (цель задаёт -DHOST и -DKEY);
+#   2) tools/local-settings.cmake, локальный файл, не в git;
+#   3) окружение IOL_HOST, IOL_SSH_KEY, IOL_SSH, IOL_SCP, IOL_SDK,
+#      IOL_IDENTIFIER, IOL_EXEC_ARGS, IOL_DRYRUN, IOL_MODE, IOL_WORK;
 #   4) значения по умолчанию.
 #
 # Пароли и ключи в репозитории не хранятся.
@@ -24,7 +29,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 # Локальные настройки машины/объекта (адрес контроллера, ключ, SDK).
-# Файл необязательный и игнорируется git — его можно править перед
+# Файл необязательный и игнорируется git. Файл можно править перед
 # запуском цели acf_package, переконфигурация CMake не нужна.
 include("${CMAKE_CURRENT_LIST_DIR}/local-settings.cmake" OPTIONAL)
 
@@ -92,10 +97,30 @@ if(NOT DEFINED DEVICE_DIR OR DEVICE_DIR STREQUAL "")
     set(DEVICE_DIR "AXCF2000EA_26.0.4.13")
 endif()
 
+# --- режим -----------------------------------------------------------------
+# Приоритет режима: -DMODE, IOL_MODE из local-settings, окружение.
+if(NOT DEFINED MODE OR MODE STREQUAL "")
+    if(DEFINED IOL_MODE AND NOT IOL_MODE STREQUAL "")
+        set(MODE "${IOL_MODE}")
+    elseif(NOT "$ENV{IOL_MODE}" STREQUAL "")
+        set(MODE "$ENV{IOL_MODE}")
+    else()
+        set(MODE "remote")
+    endif()
+endif()
+
+# Рабочий каталог необязателен: -DWORK_DIR или окружение IOL_WORK.
+if(DEFINED WORK_DIR AND NOT WORK_DIR STREQUAL "")
+    set(ENV{IOL_WORK} "${WORK_DIR}")
+endif()
+
 # --- проверки --------------------------------------------------------------
-if(NOT EXISTS "${BINARY}")
-    message(FATAL_ERROR "Не найден бинарник: ${BINARY}. "
-        "Соберите цель ptusa_main для конфигурации ${CFG}.")
+# В режиме check и при IOL_DRYRUN=1 файл бинарника не требуется.
+if(NOT MODE STREQUAL "check" AND NOT "$ENV{IOL_DRYRUN}" STREQUAL "1")
+    if(NOT EXISTS "${BINARY}")
+        message(FATAL_ERROR "Не найден бинарник: ${BINARY}. "
+            "Соберите цель ptusa_main для конфигурации ${CFG}.")
+    endif()
 endif()
 
 if(NOT VERSION MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)$")
@@ -112,8 +137,12 @@ endforeach()
 if(NOT EXISTS "${SRC}/tools/mkapp-pac.sh")
     message(FATAL_ERROR "Не найден упаковщик: ${SRC}/tools/mkapp-pac.sh")
 endif()
-if(NOT EXISTS "${SDK}/toolchain.cmake")
-    message(FATAL_ERROR "Не найден PLCnext SDK: ${SDK} (задайте IOL_SDK).")
+# SDK нужен режимам local и remote. Сухой прогон обходится без SDK.
+if(NOT MODE STREQUAL "check" AND NOT "$ENV{IOL_DRYRUN}" STREQUAL "1")
+    if(NOT EXISTS "${SDK}/toolchain.cmake")
+        message(FATAL_ERROR
+            "Не найден PLCnext SDK: ${SDK} (задайте IOL_SDK).")
+    endif()
 endif()
 
 # --- sh --------------------------------------------------------------------
@@ -166,7 +195,7 @@ if("$ENV{IOL_DRYRUN}" STREQUAL "1")
     set(SSH "echo")
     set(SCP "echo")
     message(STATUS "СУХОЙ ПРОГОН: ssh/scp заменены на echo, пакет не создаётся.")
-else()
+elseif(MODE STREQUAL "remote")
     if(SSH STREQUAL "" OR SCP STREQUAL "")
         if(HOST STREQUAL "")
             message(FATAL_ERROR "Не задан адрес контроллера: укажите -DHOST, "
@@ -193,9 +222,11 @@ set(ENV{IOL_EXEC_ARGS} "${EXEC_ARGS}")
 set(ENV{IOL_TARGET} "${APP_TARGET}")
 set(ENV{IOL_FIRMWARE} "${FIRMWARE}")
 set(ENV{IOL_NAME} "${NAME}")
+set(ENV{IOL_MODE} "${MODE}")
 
 file(TO_CMAKE_PATH "${BINARY}" BINARY_POSIX)
 
+message(STATUS "Режим:         ${MODE}")
 message(STATUS "Бинарник:      ${BINARY}")
 message(STATUS "Версия:        ${VERSION}")
 message(STATUS "SDK:           ${SDK}")
@@ -210,7 +241,8 @@ message(STATUS "Идентификатор: ${IDENTIFIER}")
 message(STATUS "Exec:          ${EXEC_ARGS}")
 
 # --- упаковка --------------------------------------------------------------
-# Упаковщик лежит рядом (tools/mkapp-pac.sh) и пишет пакет в bin/apps.
+# Упаковщик лежит рядом (tools/mkapp-pac.sh).
+# Режим remote кладёт пакет в bin/apps.
 execute_process(
     COMMAND "${SH}" "tools/mkapp-pac.sh" "${BINARY_POSIX}" "${VERSION}"
     WORKING_DIRECTORY "${SRC}"
@@ -219,6 +251,11 @@ if(NOT packResult EQUAL 0)
     message(FATAL_ERROR "Упаковщик завершился с кодом ${packResult}.")
 endif()
 
+if(MODE STREQUAL "check")
+    message(STATUS
+        "Режим check: квадлет и манифест проверены, пакет не собирался.")
+    return()
+endif()
 if("$ENV{IOL_DRYRUN}" STREQUAL "1")
     message(STATUS "Сухой прогон завершён: параметры и команды корректны.")
     return()

@@ -21,6 +21,8 @@ rem     IOL_SSH/IOL_SCP команды целиком (переопределя�
 rem     IOL_IDENTIFIER  идентификатор приложения (14 цифр)
 rem     IOL_EXEC_ARGS   аргументы запуска в quadlet
 rem     IOL_DRYRUN=1    сухой прогон (ssh/scp = echo)
+rem     IOL_MODE        check, local или remote (по умолчанию remote)
+rem     IOL_WORK        рабочий каталог квадлета и манифеста
 rem
 rem Из Visual Studio: цель CMake "acf_package" в CMake Targets View
 rem (адрес — переменная PTUSA_APP_HOST пресета/кэша).

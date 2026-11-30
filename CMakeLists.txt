@@ -590,6 +590,95 @@ else()
 ]] )
 endif()
 
+#Проверка формата пакета ACF без контроллера.
+#Режим check пишет квадлет и манифест и сверяет поля.
+#Отрицательные тесты ловят версию выше 255, идентификатор
+#короче 14 цифр и секрет в строке Exec=.
+#У каждого теста свой каталог IOL_WORK: упаковщик удаляет
+#рабочий каталог, поэтому параллельный ctest -j не делит
+#один путь между тестами.
+if(UNIX)
+    add_test(NAME acf_package_dry_run
+        COMMAND ${CMAKE_COMMAND} -E env
+            IOL_MODE=check
+            IOL_DRYRUN=1
+            "IOL_TARGET=AXC F 2000 EA"
+            IOL_FIRMWARE=26.0.0
+            IOL_PROJECT_DIR=/home/admin/main
+            "IOL_WORK=${CMAKE_BINARY_DIR}/acf_test/dry_run"
+            ${CMAKE_COMMAND}
+            -DMODE=check
+            "-DCFG=$<CONFIG>"
+            -DVERSION=1.0.2
+            "-DBINARY=$<TARGET_FILE:${PROJECT_NAME}>"
+            -DIDENTIFIER=10000000000002
+            -DEXEC_ARGS=main.plua
+            "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
+            -P "${CMAKE_SOURCE_DIR}/tools/package-acf-app.cmake")
+    set_tests_properties(acf_package_dry_run PROPERTIES
+        PASS_REGULAR_EXPRESSION "Проверка пакета пройдена:")
+
+    add_test(NAME acf_package_bad_version
+        COMMAND ${CMAKE_COMMAND} -E env
+            IOL_MODE=check
+            IOL_DRYRUN=1
+            "IOL_TARGET=AXC F 2000 EA"
+            IOL_FIRMWARE=26.0.0
+            IOL_PROJECT_DIR=/home/admin/main
+            "IOL_WORK=${CMAKE_BINARY_DIR}/acf_test/bad_version"
+            ${CMAKE_COMMAND}
+            -DMODE=check
+            "-DCFG=$<CONFIG>"
+            -DVERSION=1.0.300
+            "-DBINARY=$<TARGET_FILE:${PROJECT_NAME}>"
+            -DIDENTIFIER=10000000000002
+            -DEXEC_ARGS=main.plua
+            "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
+            -P "${CMAKE_SOURCE_DIR}/tools/package-acf-app.cmake")
+    set_tests_properties(acf_package_bad_version PROPERTIES
+        PASS_REGULAR_EXPRESSION "должен быть <= 255")
+
+    add_test(NAME acf_package_bad_identifier
+        COMMAND ${CMAKE_COMMAND} -E env
+            IOL_MODE=check
+            IOL_DRYRUN=1
+            "IOL_TARGET=AXC F 2000 EA"
+            IOL_FIRMWARE=26.0.0
+            IOL_PROJECT_DIR=/home/admin/main
+            "IOL_WORK=${CMAKE_BINARY_DIR}/acf_test/bad_identifier"
+            ${CMAKE_COMMAND}
+            -DMODE=check
+            "-DCFG=$<CONFIG>"
+            -DVERSION=1.0.2
+            "-DBINARY=$<TARGET_FILE:${PROJECT_NAME}>"
+            -DIDENTIFIER=12345
+            -DEXEC_ARGS=main.plua
+            "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
+            -P "${CMAKE_SOURCE_DIR}/tools/package-acf-app.cmake")
+    set_tests_properties(acf_package_bad_identifier PROPERTIES
+        PASS_REGULAR_EXPRESSION "ровно из 14 цифр")
+
+    add_test(NAME acf_package_secret_exec
+        COMMAND ${CMAKE_COMMAND} -E env
+            IOL_MODE=check
+            IOL_DRYRUN=1
+            "IOL_TARGET=AXC F 2000 EA"
+            IOL_FIRMWARE=26.0.0
+            IOL_PROJECT_DIR=/home/admin/main
+            "IOL_WORK=${CMAKE_BINARY_DIR}/acf_test/secret_exec"
+            ${CMAKE_COMMAND}
+            -DMODE=check
+            "-DCFG=$<CONFIG>"
+            -DVERSION=1.0.2
+            "-DBINARY=$<TARGET_FILE:${PROJECT_NAME}>"
+            -DIDENTIFIER=10000000000002
+            "-DEXEC_ARGS=-password x"
+            "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
+            -P "${CMAKE_SOURCE_DIR}/tools/package-acf-app.cmake")
+    set_tests_properties(acf_package_secret_exec PROPERTIES
+        PASS_REGULAR_EXPRESSION "найден секрет")
+endif()
+
 # Общие пути в Lua package.path
 set(LUA_MODULES_PATH "${CMAKE_CURRENT_SOURCE_DIR}/deps/lunarmodules")
 set(LUA_BUSTED_PATH_INIT_CMD

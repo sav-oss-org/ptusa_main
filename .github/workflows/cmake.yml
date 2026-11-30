@@ -657,6 +657,12 @@ jobs:
           execute_process(COMMAND ccache -s)
         endif()
 
+    - name: Check ACF package format (AXCF2000EA only)
+      if: matrix.config.axc == 'AXCF2000EA'
+      shell: bash
+      working-directory: ${{ steps.cmake_build.outputs.build_dir }}
+      run: ctest -R acf_package --output-on-failure
+
     # Install valgrind
     - name: Install valgrind on Linux
       if: runner.os == 'Linux' && !matrix.config.preset

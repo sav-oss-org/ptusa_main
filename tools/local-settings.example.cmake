@@ -8,6 +8,7 @@
 #
 # Приоритет значений: -DHOST/-DKEY (пресет/командная строка) ->
 # этот файл -> переменные окружения IOL_HOST/IOL_SSH_KEY/IOL_SSH/IOL_SCP.
+# Режим: -DMODE, затем IOL_MODE здесь, затем окружение IOL_MODE.
 # Пустое значение = «взять из следующего источника».
 
 # Адрес контроллера, на котором собирается образ и который получает пакет.
@@ -28,6 +29,9 @@ set(IOL_SSH_KEY "${HOME_DIR}/.ssh/axcf.ppk")
 
 # Аргументы запуска в quadlet (по умолчанию main.plua; для отладки -d main.plua).
 #set(IOL_EXEC_ARGS "-d main.plua")
+
+# Режим упаковки: check, local или remote (по умолчанию remote).
+#set(IOL_MODE "remote")
 
 # Полные команды подключения — вместо HOST+KEY (например, если нужен пароль):
 #set(IOL_SSH "plink -ssh -batch -pw <пароль> admin@192.0.2.10")
