@@ -47,7 +47,10 @@ labels: ["endgame-plan"]
       релиза с номером из `project(ptusa_main VERSION ...)`;
 - [ ] Бинарные файлы релиза (для удобства развёртывания) добавлены
       в репозиторий
-      [ptusa-main-bin](https://github.com/sav-oss-org/ptusa-main-bin).
+      [ptusa-main-bin](https://github.com/sav-oss-org/ptusa-main-bin):
+      в подпапке `Release` каталога цели (для контроллеров —
+      `.pcwlx`, `bin`, `lib`), загрузка — отдельным коммитом
+      или PR с сообщением вида `Release <версия>`.
 
 # После релиза
 
