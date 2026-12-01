@@ -491,6 +491,8 @@ if (WIN32)
   -h, --help             Print help info
   -r, --rcrc             Reset params
       --opc arg          OPC UA server behavior \(off, r, rw\)
+      --opc_user arg     OPC UA server user name for client connections
+      --opc_pass arg     OPC UA server password for client connections
       --sys_path arg     Sys path \(default: \./sys\)
       --path arg         Path \(default: \.\)
       --extra_paths arg  Extra paths \(default: \./dairy-sys\)
@@ -509,6 +511,8 @@ else()
   -h, --help             Print help info
   -r, --rcrc             Reset params
       --opc arg          OPC UA server behavior \(off, r, rw\)
+      --opc_user arg     OPC UA server user name for client connections
+      --opc_pass arg     OPC UA server password for client connections
       --sys_path arg     Sys path \(default: \./sys\)
       --path arg         Path \(default: \.\)
       --extra_paths arg  Extra paths \(default: \./dairy-sys\)

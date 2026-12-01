@@ -67,6 +67,9 @@ class project_manager
         std::string path = "";       //Путь к описывающим проект скриптам Lua.
         std::string extra_paths = "";//Дополнительный путь к user-скриптам Lua.
 
+        std::string opc_user;//Логин клиентов OPC UA сервера. Пусто - анонимно.
+        std::string opc_pass;//Пароль клиентов OPC UA сервера.
+
         unsigned int sleep_time_ms = 0;
 
     protected:

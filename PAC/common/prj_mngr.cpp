@@ -65,6 +65,10 @@ int project_manager::proc_main_params( int argc, const char* argv[] )
 
         ( "opc", "OPC UA server behavior (off, r, rw)",
             cxxopts::value<std::string>() )
+        ( "opc_user", "OPC UA server user name for client connections",
+            cxxopts::value<std::string>() )
+        ( "opc_pass", "OPC UA server password for client connections",
+            cxxopts::value<std::string>() )
 
         ( "sys_path", "Sys path",
             cxxopts::value<std::string>()->default_value( "./sys" ) )
@@ -154,6 +158,32 @@ int project_manager::proc_main_params( int argc, const char* argv[] )
 
         log_opc_mode();
         }
+
+    if ( result.count( "opc_user" ) != result.count( "opc_pass" ) )
+        {
+        G_LOG->error( "OPC UA server options '--opc_user' and '--opc_pass' "
+            "must be used together." );
+        return 1;
+        }
+
+    if ( result.count( "opc_user" ) )
+        {
+        opc_user = result[ "opc_user" ].as<std::string>();
+        opc_pass = result[ "opc_pass" ].as<std::string>();
+        }
+    else
+        {
+        opc_user.clear();
+        opc_pass.clear();
+        }
+
+    if ( !opc_user.empty() )
+        {
+        G_LOG->notice( "OPC UA server authentication is enabled "
+            "(user '%s').", opc_user.c_str() );
+        }
+
+    G_OPCUA_SERVER.set_credentials( opc_user, opc_pass );
 
     sleep_time_ms = result[ "sleep_time" ].as<unsigned int>();
 

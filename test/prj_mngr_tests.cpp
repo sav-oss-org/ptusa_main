@@ -6,6 +6,7 @@
 
 #include "prj_mngr_tests.h"
 #include "build_info.h"
+#include "OPCUAServer.h"
 #include "PAC_info.h"
 #include "lua_manager.h"
 #include "dtime.h"
@@ -81,6 +82,27 @@ const char* const OPC_ERR_ST =
     "\x1B[31m"
 #endif
     "ERROR  (3) -> Unknown OPC UA mode: 'st'. Valid values: off, r, rw.\n"
+#ifndef WIN_OS
+    "\x1B[0m"
+#endif
+    ;
+
+const char* const OPC_AUTH =
+#ifndef WIN_OS
+    "\x1B[32m"
+#endif
+    "NOTICE (5) -> OPC UA server authentication is enabled (user 'tester').\n"
+#ifndef WIN_OS
+    "\x1B[0m"
+#endif
+    ;
+
+const char* const OPC_ERR_USER_PASS =
+#ifndef WIN_OS
+    "\x1B[31m"
+#endif
+    "ERROR  (3) -> OPC UA server options '--opc_user' and '--opc_pass' "
+    "must be used together.\n"
 #ifndef WIN_OS
     "\x1B[0m"
 #endif
@@ -216,6 +238,8 @@ Usage:
   -h, --help             Print help info
   -r, --rcrc             Reset params
       --opc arg          OPC UA server behavior (off, r, rw)
+      --opc_user arg     OPC UA server user name for client connections
+      --opc_pass arg     OPC UA server password for client connections
       --sys_path arg     Sys path (default: ./sys)
       --path arg         Path (default: .)
       --extra_paths arg  Extra paths (default: ./dairy-sys)
@@ -234,6 +258,8 @@ Usage:
   -h, --help             Print help info
   -r, --rcrc             Reset params
       --opc arg          OPC UA server behavior (off, r, rw)
+      --opc_user arg     OPC UA server user name for client connections
+      --opc_pass arg     OPC UA server password for client connections
       --sys_path arg     Sys path (default: ./sys)
       --path arg         Path (default: .)
       --extra_paths arg  Extra paths (default: ./dairy-sys)
@@ -373,6 +399,65 @@ Usage:
         BUS_COUPLERS_ENABLED;
 #endif // WIN_OS
     EXPECT_EQ( output, debug );
+
+    // Включаем аутентификацию клиентов OPC UA сервера.
+    std::array<const char*, 5> argv_cred{ "ptusa_main.exe", "main.plua",
+        "--opc=rw", "--opc_user=tester", "--opc_pass=secret" };
+    testing::internal::CaptureStdout();
+    res = G_PROJECT_MANAGER->proc_main_params( argv_cred.size(),
+        argv_cred.data() );
+    output = testing::internal::GetCapturedStdout();
+    ASSERT_EQ( 0, res );
+
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
+    debug += tmp.str() + OPC_RW;
+    debug += tmp.str() + OPC_AUTH;
+    debug += tmp.str() +
+#ifdef WIN_OS
+        BUS_COUPLERS_DISABLED;
+#else
+        BUS_COUPLERS_ENABLED;
+#endif // WIN_OS
+    EXPECT_EQ( output, debug );
+
+    EXPECT_EQ( "tester", G_OPCUA_SERVER.get_user() );
+    EXPECT_EQ( "secret", G_OPCUA_SERVER.get_password() );
+
+    // Без параметров учётных данных сервер снова разрешает анонимные
+    // подключения.
+    std::array<const char*, 2> argv_plain{ "ptusa_main.exe", "main.plua" };
+    testing::internal::CaptureStdout();
+    res = G_PROJECT_MANAGER->proc_main_params( argv_plain.size(),
+        argv_plain.data() );
+    output = testing::internal::GetCapturedStdout();
+    ASSERT_EQ( 0, res );
+
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
+    debug += tmp.str() +
+#ifdef WIN_OS
+        BUS_COUPLERS_DISABLED;
+#else
+        BUS_COUPLERS_ENABLED;
+#endif // WIN_OS
+    EXPECT_EQ( output, debug );
+
+    EXPECT_EQ( "", G_OPCUA_SERVER.get_user() );
+    EXPECT_EQ( "", G_OPCUA_SERVER.get_password() );
+
+    // Задаем только имя пользователя без пароля - ошибка.
+    std::array<const char*, 3> argv_mismatch{ "ptusa_main.exe", "main.plua",
+        "--opc_user=tester" };
+    testing::internal::CaptureStdout();
+    res = G_PROJECT_MANAGER->proc_main_params( argv_mismatch.size(),
+        argv_mismatch.data() );
+    output = testing::internal::GetCapturedStdout();
+    ASSERT_EQ( 1, res );
+
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
+    debug += tmp.str() + OPC_ERR_USER_PASS;
+    EXPECT_EQ( output, debug );
+
+    EXPECT_EQ( "", G_OPCUA_SERVER.get_user() );
 
     // Включаем работу с модулями ввода/вывода.
     argv_ex = { "ptusa_main.exe", "main.plua", "--no_io=false", "" };

@@ -1,4 +1,5 @@
 #include <OPCUAServer.h>
+#include <open62541/plugin/accesscontrol_default.h>
 #include "log.h"
 #include <stdio.h>
 
@@ -16,15 +17,74 @@ OPCUA_server& OPCUA_server::get_instance()
     return instance;
     }
 
-void OPCUA_server::init( short int port )
+UA_StatusCode OPCUA_server::init( short int port )
     {
     if ( nullptr == server )
         {
         server = UA_Server_new();
+        if ( nullptr == server )
+            {
+            G_LOG->critical( "OPCUA_server::init: UA_Server_new failed." );
+            return UA_STATUSCODE_BADOUTOFMEMORY;
+            }
+
         UA_Int16 portNumber = port;
         UA_ServerConfig_setMinimal( UA_Server_getConfig( server ),
             portNumber, nullptr );
+
+        if ( !user.empty() )
+            {
+            // Only username/password login, no anonymous connections.
+            UA_UsernamePasswordLogin cred {};
+            cred.username = UA_STRING_ALLOC( user.c_str() );
+            cred.password = UA_BYTESTRING_ALLOC( password.c_str() );
+
+            auto status = UA_AccessControl_default(
+                UA_Server_getConfig( server ), false, nullptr, 1, &cred );
+
+            // The plugin copies the credentials, temporary copies are free.
+            UA_String_clear( &cred.username );
+            UA_ByteString_clear( &cred.password );
+
+            if ( status != UA_STATUSCODE_GOOD )
+                {
+                G_LOG->error( "OPCUA_server::init: username/password "
+                    "authentication setup failed: `%s` (0x%08x)",
+                    UA_StatusCode_name( status ),
+                    static_cast<unsigned int>( status ) );
+
+                UA_Server_delete( server );
+                server = nullptr;
+                return status;
+                }
+            }
         }
+
+    return UA_STATUSCODE_GOOD;
+    }
+
+void OPCUA_server::set_credentials( const std::string& user_name,
+    const std::string& user_password )
+    {
+    if ( server &&
+        ( user != user_name || password != user_password ) )
+        {
+        G_LOG->warning( "OPCUA_server::set_credentials: server is running, "
+            "new credentials apply after the server restart." );
+        }
+
+    user = user_name;
+    password = user_password;
+    }
+
+const std::string& OPCUA_server::get_user() const
+    {
+    return user;
+    }
+
+const std::string& OPCUA_server::get_password() const
+    {
+    return password;
     }
 
 void OPCUA_server::create_dev_objects()
