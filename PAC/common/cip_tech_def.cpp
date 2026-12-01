@@ -185,12 +185,16 @@ cipline_tech_object::cipline_tech_object(const char* name, u_int number, u_int t
     currentProgramName = new char[PROGRAM_MAX_LEN * UNICODE_MULTIPLIER];
     strcpy(currentProgramName, "");
     ncar1 = new char[CAR_NAME_MAX_LENGTH * UNICODE_MULTIPLIER];
+    ncar1_buf = ncar1;
     strcpy(ncar1, "");
     ncar2 = new char[CAR_NAME_MAX_LENGTH * UNICODE_MULTIPLIER];
+    ncar2_buf = ncar2;
     strcpy(ncar2, "");
     ncar3 = new char[CAR_NAME_MAX_LENGTH * UNICODE_MULTIPLIER];
+    ncar3_buf = ncar3;
     strcpy(ncar3, "");
     ncar4 = new char[CAR_NAME_MAX_LENGTH * UNICODE_MULTIPLIER];
+    ncar4_buf = ncar4;
     strcpy(ncar4, "");
     switch1 = 0;
     switch2 = 0;
@@ -338,14 +342,15 @@ cipline_tech_object::cipline_tech_object(const char* name, u_int number, u_int t
 cipline_tech_object::~cipline_tech_object()
     {
     int i;
+    if (nullptr != scparams && scparams != parpar)
+        {
+        //A self-clean parameter set is a separate allocation.
+        //An aliased scparams is freed together with parpar below.
+        delete scparams;
+        }
+    scparams = nullptr;
     if (parpar != nullptr)
         {
-        if ( scparams && scparams == parpar )
-            {
-            scparams = nullptr;
-            // Сама память высвобождается при удалении parpar - строки ниже.
-            }
-
         delete(parpar);
         parpar = nullptr;
         }
@@ -406,6 +411,30 @@ cipline_tech_object::~cipline_tech_object()
     loadedRecName= nullptr;
     delete[] currentProgramName;
     currentProgramName = nullptr;
+    if (ncar1 == ncar1_buf)
+        {
+        delete[] ncar1_buf;
+        }
+    ncar1 = nullptr;
+    ncar1_buf = nullptr;
+    if (ncar2 == ncar2_buf)
+        {
+        delete[] ncar2_buf;
+        }
+    ncar2 = nullptr;
+    ncar2_buf = nullptr;
+    if (ncar3 == ncar3_buf)
+        {
+        delete[] ncar3_buf;
+        }
+    ncar3 = nullptr;
+    ncar3_buf = nullptr;
+    if (ncar4 == ncar4_buf)
+        {
+        delete[] ncar4_buf;
+        }
+    ncar4 = nullptr;
+    ncar4_buf = nullptr;
     }
 
 int cipline_tech_object::save_device( char *buff ) const
@@ -1748,6 +1777,16 @@ int cipline_tech_object::EvalRecipes()
 
 
     lineRecipes->EvalRecipe();
+    // Если загруженный рецепт сбросили на базовые
+    // значения или обнулили, параметры линии
+    // перезагружаются без повторного
+    // выбора: обновляется и сторожевой
+    // таймер (#1640).
+    const int resetRecipe = lineRecipes->ConsumeResetFlag();
+    if (resetRecipe > 0 && resetRecipe == loadedRecipe + 1)
+        {
+        rt_par_float[P_SELECT_REC] = static_cast<float>(resetRecipe);
+        }
     rt_par_float[P_LOADED_RECIPE] = loadedRecipe + 1;
     //переход к рецепту
     if (rt_par_float[P_CUR_REC] != lineRecipes->getCurrentRecipe() + 1)
@@ -1871,13 +1910,17 @@ int cipline_tech_object::EvalCommands()
                 }
             else
                 {
-                resetProgramName();
-                resetRecipeName();
-                resetProgramList();
-                resetCarNumber();
+                // Сброс в свободном состоянии
+                // возвращает к базовым значениям и
+                // параметры линии: иначе загруженные
+                // рецептом значения (например сторожевой
+                // таймер) остаются и вызывают ошибку
+                // связи в программах наведения растворов
+                // (#1640). ResetWP() также очищает имена
+                // программы, рецепта и список программ.
+                ResetWP();
                 loadedRecipe = -1;
                 loadedProgram = -1;
-                rt_par_float[P_PROGRAM] = 0;
                 }
             break;
         case MCMD_EVALUATE:
@@ -5986,6 +6029,31 @@ int cipline_tech_object::check_device( device*& outdev, int parno, device::DEVIC
                     else
                         {
                         outdev = nullptr;
+                        // Старые файлы line{N}rec.bin могут
+                        // хранить в слоте строки 24 прежний
+                        // дефолт «время циркуляции при
+                        // ополаскивании» (600 или 300 с).
+                        // Если DO с таким номером в проекте
+                        // нет, легкое значение трактуем как
+                        // «сигнал не задан»: параметр
+                        // сбрасывается, чтобы все потребители,
+                        // включая Lua, видели «не задано»
+                        // (#1595).
+                        if (parno == P_SIGNAL_PUMP_RUNNING
+                            && is_legacy_rinse_circ_time( dev_no ))
+                            {
+                            rt_par_float[parno] = 0;
+                            if (!legacy_line24_warning_shown)
+                                {
+                                legacy_line24_warning_shown = true;
+                                fmt::print("LINE{}: legacy "
+                                    "circulation time {} found in "
+                                    "pump running signal slot, "
+                                    "signal disabled\n",
+                                    nmr, dev_no);
+                                }
+                            return 0;
+                            }
                         return -1;
                         }
                     }
