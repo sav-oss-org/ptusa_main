@@ -776,3 +776,17 @@ set_tests_properties(main_test.shuffle_order
         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/shuffle_order_run
         RUN_SERIAL TRUE
         FIXTURES_REQUIRED shuffle_run_dir)
+
+###############################################################################
+
+################# valgrind memcheck of the unit tests #########################
+
+# Run the unit-test binary under Valgrind memcheck when MEMORY_CHECK=ON.
+# The module registers no test on non-Linux platforms or without valgrind.
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/MemcheckTest.cmake")
+
+if(NOT ARP_DEVICE)
+    run_memcheck_test(main_test)
+endif()
+
+###############################################################################
