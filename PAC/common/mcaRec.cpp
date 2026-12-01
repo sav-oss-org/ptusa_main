@@ -1,6 +1,7 @@
 #include "mcaRec.h"
 #include "device/device.h"
 #include "cip_tech_def.h"
+#include "log.h"
 #ifdef MSAPANEL
 #include "msapanel.h"
 #include "dtime.h"
@@ -25,8 +26,7 @@ namespace
 /// Emits the rejection diagnostic for an external recipe name.
 void RejectRecipeFileName( const char* reason )
 {
-    std::fprintf( stderr,
-        "mcaRec: recipe file name rejected: %s.\n", reason );
+    G_LOG->error( "mcaRec: recipe file name rejected: %s.", reason );
 }
 
 /// Checks lexically that composedPath stays inside rootPath.
@@ -77,8 +77,7 @@ int SaveRecipeMemoryToFile( const unsigned char* memory,
             std::filesystem::perm_options::replace, pec );
         if ( pec )
             {
-            std::fprintf( stderr,
-                "mcaRec: recipe file permissions not set: %s.\n",
+            G_LOG->error( "mcaRec: recipe file permissions not set: %s.",
                 pec.message().c_str() );
             }
 #endif // PAC_PLCNEXT
