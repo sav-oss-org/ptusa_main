@@ -42,7 +42,10 @@ labels: ["endgame-plan"]
 - [ ] В начале описания релиза — сводка основных изменений на русском языке
       (правила: скилл `russian-tech-writing`);
 - [ ] Публикация релиза (Publish) выполнена; публикация создаёт тег
-      релиза с номером из `project(ptusa_main VERSION ...)`.
+      релиза с номером из `project(ptusa_main VERSION ...)`;
+- [ ] Бинарные файлы релиза (для удобства развёртывания) добавлены
+      в репозиторий
+      [ptusa-main-bin](https://github.com/sav-oss-org/ptusa-main-bin).
 
 # После релиза
 
