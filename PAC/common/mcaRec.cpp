@@ -15,8 +15,11 @@
 
 #ifdef PAC_PLCNEXT
 #include <cerrno>
+#include <cstring>
 #include <fcntl.h>
 #include <unistd.h>
+
+#include <sys/stat.h>
 
 #include <cstdlib>
 #include <string>
@@ -63,17 +66,26 @@ bool IsInsideRoot( const std::filesystem::path& rootPath,
 
 #ifdef PAC_PLCNEXT
 /// Opens the validated recipe file without following a
-/// leaf symbolic link. Saves pass create as true, so a
-/// missing file is created with O_EXCL and a racing link
-/// is not reused there. Loads pass false: a missing file
-/// stays missing, as before the validation change.
-FILE* OpenRecipeFile( const std::string& path, bool create )
+/// leaf symbolic link. Saves pass create as true and get a
+/// single O_RDWR | O_CREAT | O_NOFOLLOW open: a missing
+/// regular file is created, and a leaf replaced by a link
+/// fails with ELOOP instead of colliding on O_EXCL with a
+/// regular file created by another writer. Loads pass false:
+/// a missing file stays missing, as before the validation
+/// change. failed_errno, when not null, receives the errno
+/// of a failed open.
+FILE* OpenRecipeFile( const std::string& path, bool create,
+    int* failed_errno = nullptr )
 {
-    int fd{ ::open( path.c_str(), O_RDWR | O_NOFOLLOW ) };
-    if ( -1 == fd && ENOENT == errno && create )
+    int flags{ O_RDWR | O_NOFOLLOW };
+    if ( create )
         {
-        fd = ::open( path.c_str(),
-            O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW, 0666 );
+        flags |= O_CREAT;
+        }
+    int fd{ ::open( path.c_str(), flags, 0666 ) };
+    if ( -1 == fd && nullptr != failed_errno )
+        {
+        *failed_errno = errno;
         }
     if ( -1 == fd ) return nullptr;
     FILE* file{ fdopen( fd, "r+b" ) };
@@ -101,22 +113,19 @@ int SaveRecipeMemoryToFile( const unsigned char* memory,
         {
         fseek( memFile, 0, SEEK_SET );
         fwrite( memory, 1, memorySize, memFile );
-        fclose( memFile );
 #ifdef PAC_PLCNEXT
         // chmod через system() исполнил бы синтаксис оболочки
-        // из имени файла рецепта, поэтому режим ставится API
-        // std::filesystem без вызова оболочки.
-        std::error_code pec;
-        std::filesystem::permissions( fname,
-            std::filesystem::perms::all,
-            std::filesystem::perm_options::replace
-                | std::filesystem::perm_options::nofollow, pec );
-        if ( pec )
+        // из имени файла рецепта, а fchmodat из libstdc++ с
+        // perm_options::nofollow сначала проверяет тип файла и
+        // оставляет гонку для подменённого симлинка. Поэтому
+        // режим ставится через fchmod уже открытого файла.
+        if ( 0 != ::fchmod( ::fileno( memFile ), 0777 ) )
             {
             G_LOG->error( "mcaRec: recipe file permissions not set: %s.",
-                pec.message().c_str() );
+                std::strerror( errno ) );
             }
 #endif // PAC_PLCNEXT
+        fclose( memFile );
         }
     return 0;
 }
@@ -128,12 +137,26 @@ int LoadRecipeMemoryFromFile( unsigned char* memory,
     std::string path;
     if ( !MakeSafeRecipePath( fileName, path ) )
         {
+        // Rejected name leaves the image untouched, so a
+        // refused reload keeps the in-memory recipes.
         return 1;
         }
-    memset( memory, 0, memorySize );
 #ifdef PAC_PLCNEXT
-    FILE* memFile = OpenRecipeFile( path, false );
+    int open_errno{ 0 };
+    FILE* memFile = OpenRecipeFile( path, false, &open_errno );
+    if ( nullptr == memFile && ENOENT != open_errno )
+        {
+        // Refused open, for example ELOOP on a leaf replaced
+        // by a symbolic link: the image is preserved and the
+        // failure is reported to the caller.
+        return 1;
+        }
+    // A genuinely missing file clears the image, as the
+    // historical r+b load did on a first boot.
+    memset( memory, 0, memorySize );
+    if ( nullptr == memFile ) return 0;
 #else
+    memset( memory, 0, memorySize );
     FILE* memFile = fopen( path.c_str(), "r+b" );
 #endif
     if ( memFile )
@@ -232,7 +255,10 @@ TRecipeManager::TRecipeManager( int lineNo ): lineNo(lineNo),
     defaultfilename = new char[20];
     sprintf(defaultfilename, "line%drec.bin", lineNo);
     recipeMemorySize = blocksPerRecipe * BLOCK_SIZE * recipePerLine;
-    recipeMemory = new unsigned char[recipeMemorySize];
+    // Value-initialize the image: a default file rejected by
+    // MakeSafeRecipePath leaves it untouched, and the recipe
+    // name reads below must not see uninitialized memory.
+    recipeMemory = new unsigned char[recipeMemorySize]{};
     LoadFromFile(defaultfilename);
     lastEvalTime = get_millisec();
     currentRecipeName = new char[recipeNameLength * UNICODE_MULTIPLIER + 1];
@@ -823,7 +849,10 @@ recipeStartAddr(0L)
     defaultfilename = new char[20];
     sprintf(defaultfilename, "medium%drec.bin", mType);
     recipeMemorySize = blocksPerRecipe * BLOCK_SIZE * recipePerLine;
-    recipeMemory = new unsigned char[recipeMemorySize];
+    // Value-initialize the image: a default file rejected by
+    // MakeSafeRecipePath leaves it untouched, and the recipe
+    // name reads below must not see uninitialized memory.
+    recipeMemory = new unsigned char[recipeMemorySize]{};
     LoadFromFile(defaultfilename);
     lastEvalTime = get_millisec();
     currentRecipeName = new char[recipeNameLength * UNICODE_MULTIPLIER ];
