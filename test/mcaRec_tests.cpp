@@ -1,6 +1,10 @@
 #include "mcaRec_tests.h"
 
+#include <chrono>
 #include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
 
 using namespace ::testing;
@@ -80,6 +84,44 @@ void ExpectRejectedRecipeName( const char* name )
     EXPECT_TRUE( path.empty() ) << name;
     }
 
+/// Reads the whole file as text for content comparisons.
+std::string ReadTextFile( const std::string& path )
+    {
+    std::ifstream file { path, std::ios::binary };
+    return std::string { std::istreambuf_iterator< char >( file ),
+        std::istreambuf_iterator< char >() };
+    }
+
+/// Runs the test body in an isolated working directory below
+/// the ctest directory. The destructor restores the previous
+/// path and removes only the directory created by the helper.
+class RunDirGuard
+    {
+public:
+    explicit RunDirGuard( const std::string& name )
+        : m_previous { std::filesystem::current_path() }
+        {
+        const auto salt { std::chrono::steady_clock::now()
+            .time_since_epoch().count() };
+        m_runDir = m_previous / ( "ptusa_" + name + "_"
+            + std::to_string( salt ) );
+        std::filesystem::create_directories( m_runDir );
+        std::filesystem::current_path( m_runDir );
+        }
+    ~RunDirGuard()
+        {
+        std::filesystem::current_path( m_previous );
+        std::error_code ec;
+        std::filesystem::remove_all( m_runDir, ec );
+        }
+    RunDirGuard( const RunDirGuard& ) = delete;
+    RunDirGuard& operator=( const RunDirGuard& ) = delete;
+
+private:
+    std::filesystem::path m_previous;
+    std::filesystem::path m_runDir;
+    };
+
 } // namespace
 
 TEST( RecipePathValidation, AcceptsPlainFileNames )
@@ -116,6 +158,15 @@ TEST( RecipePathValidation, RejectsEmptyNames )
 
 TEST( RecipePathValidation, ManagersRefuseUnsafeFileNames )
     {
+    RunDirGuard guard { "mcaRec_unsafe" };
+
+    // Parent sentinel: refusing an unsafe name must not
+    // create or modify any file above the run directory.
+    std::ofstream sentinel { "../tmp1621_sentinel.bin",
+        std::ios::binary | std::ios::trunc };
+    sentinel << "sentinel";
+    sentinel.close();
+
     auto lineNo = 1;
     TRecipeManager lineMgr( lineNo );
     EXPECT_EQ( 1, lineMgr.SaveToFile( "../tmp1621_evil.bin" ) );
@@ -124,5 +175,57 @@ TEST( RecipePathValidation, ManagersRefuseUnsafeFileNames )
         TMediumRecipeManager::MT_CAUSTIC );
     EXPECT_EQ( 1, mediumMgr.SaveToFile( "sub/tmp1621_evil.bin" ) );
     EXPECT_EQ( 1, mediumMgr.LoadFromFile( "C:/tmp1621_evil.bin" ) );
-    EXPECT_EQ( nullptr, std::fopen( "../tmp1621_evil.bin", "rb" ) );
+
+    std::FILE* probe { std::fopen( "../tmp1621_evil.bin", "rb" ) };
+    if ( nullptr != probe )
+        {
+        std::fclose( probe );
+        FAIL() << "unsafe save created a file above the run dir";
+        }
+    EXPECT_EQ( "sentinel", ReadTextFile( "../tmp1621_sentinel.bin" ) );
+    std::remove( "../tmp1621_sentinel.bin" );
+    }
+
+TEST( RecipePathValidation, RejectsLeafSymbolicLinks )
+    {
+    namespace fs = std::filesystem;
+    RunDirGuard guard { "mcaRec_links" };
+
+    std::ofstream target { "target.bin",
+        std::ios::binary | std::ios::trunc };
+    target << "target-content";
+    target.close();
+
+    std::error_code ec;
+    fs::create_symlink( "target.bin", "inside_link.bin", ec );
+    if ( ec )
+        {
+        GTEST_SKIP() << "symbolic link creation unavailable: "
+            << ec.message();
+        }
+    ExpectRejectedRecipeName( "inside_link.bin" );
+
+    ec.clear();
+    fs::create_symlink( "../outside1621_target.bin",
+        "escape_link.bin", ec );
+    if ( !ec )
+        {
+        ExpectRejectedRecipeName( "escape_link.bin" );
+        }
+
+    ec.clear();
+    fs::create_symlink( "missing1621_target.bin",
+        "dangling_link.bin", ec );
+    if ( !ec )
+        {
+        ExpectRejectedRecipeName( "dangling_link.bin" );
+        }
+
+    // Refused manager access must leave the link target
+    // intact and report the failure.
+    auto lineNo = 1;
+    TRecipeManager lineMgr( lineNo );
+    EXPECT_EQ( 1, lineMgr.SaveToFile( "inside_link.bin" ) );
+    EXPECT_EQ( 1, lineMgr.LoadFromFile( "inside_link.bin" ) );
+    EXPECT_EQ( "target-content", ReadTextFile( "target.bin" ) );
     }
