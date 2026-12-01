@@ -50,7 +50,9 @@ labels: ["endgame-plan"]
       [ptusa-main-bin](https://github.com/sav-oss-org/ptusa-main-bin):
       в подпапке `Release` каталога цели (для контроллеров —
       `.pcwlx`, `bin`, `lib`), загрузка — отдельным коммитом
-      или PR с сообщением вида `Release <версия>`.
+      или PR с сообщением вида `Release <версия>`
+      (шаг 4 раздела «Выпуск релиза»
+      `docs/RELEASE_PROCESS_RU.md`).
 
 # После релиза
 

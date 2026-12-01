@@ -53,6 +53,13 @@ produce honest binaries, so CI rejects such a release
    from the tag commit, verifies the gate, builds the full
    matrix, and `publish-release` attaches every archive to
    the release.
+4. Refresh the binary repository
+   [`ptusa-main-bin`](https://github.com/sav-oss-org/ptusa-main-bin):
+   place the published release binaries into the `Release`
+   subfolder of the target directory, uploaded as a separate
+   commit or pull request titled `Release <version>`. The
+   release publisher performs this step; there is no automatic
+   synchronization.
 
 No manual `gh release create`, no tag management, no hand
 written changelog.
