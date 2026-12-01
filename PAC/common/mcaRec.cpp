@@ -63,12 +63,14 @@ bool IsInsideRoot( const std::filesystem::path& rootPath,
 
 #ifdef PAC_PLCNEXT
 /// Opens the validated recipe file without following a
-/// leaf symbolic link. A missing file is created with
-/// O_EXCL so that a racing link is not reused here.
-FILE* OpenRecipeFile( const std::string& path )
+/// leaf symbolic link. Saves pass create as true, so a
+/// missing file is created with O_EXCL and a racing link
+/// is not reused there. Loads pass false: a missing file
+/// stays missing, as before the validation change.
+FILE* OpenRecipeFile( const std::string& path, bool create )
 {
     int fd{ ::open( path.c_str(), O_RDWR | O_NOFOLLOW ) };
-    if ( -1 == fd && ENOENT == errno )
+    if ( -1 == fd && ENOENT == errno && create )
         {
         fd = ::open( path.c_str(),
             O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW, 0666 );
@@ -87,7 +89,7 @@ int SaveRecipeMemoryToFile( const unsigned char* memory,
     std::string fname;
     if ( !MakeSafeRecipePath( fileName, fname ) ) return 1;
 #ifdef PAC_PLCNEXT
-    FILE* memFile = OpenRecipeFile( fname );
+    FILE* memFile = OpenRecipeFile( fname, true );
 #else
     FILE* memFile = fopen( fname.c_str(), "r+b" );
     if ( nullptr == memFile )
@@ -130,7 +132,7 @@ int LoadRecipeMemoryFromFile( unsigned char* memory,
         }
     memset( memory, 0, memorySize );
 #ifdef PAC_PLCNEXT
-    FILE* memFile = OpenRecipeFile( path );
+    FILE* memFile = OpenRecipeFile( path, false );
 #else
     FILE* memFile = fopen( path.c_str(), "r+b" );
 #endif
