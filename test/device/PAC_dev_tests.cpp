@@ -872,6 +872,8 @@ TEST_F( iolink_dev_test, temperature_e_iolink_get_value )
     // Есть привязка к модулям ввода/вывода - должны получить аварийное
     // значение.
     EXPECT_EQ( TE1.get_value(), err_value );
+
+    G_PAC_INFO()->emulation_on();
     }
 
 TEST_F( iolink_dev_test, temperature_e_iolink_evaluate_io )
