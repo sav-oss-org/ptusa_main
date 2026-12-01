@@ -68,8 +68,25 @@ int SaveRecipeMemoryToFile( const unsigned char* memory,
         fwrite( memory, 1, memorySize, memFile );
         fclose( memFile );
 #ifdef PAC_PLCNEXT
-        std::string syscommand = "chmod 777 "s + fname;
-        system( syscommand.c_str() );
+        // chmod через system() исполнил бы синтаксис оболочки
+        // из имени файла рецепта, поэтому режим ставится API
+        // std::filesystem без вызова оболочки.
+        std::error_code pec;
+        std::filesystem::permissions( fname,
+            std::filesystem::read_owner | std::filesystem::write_owner
+                | std::filesystem::owner_exe | std::filesystem::read_group
+                | std::filesystem::write_group | std::filesystem::group_exe
+                | std::filesystem::read_others
+                | std::filesystem::write_others
+                | std::filesystem::others_exe,
+            std::filesystem::perm_options::replace, pec );
+        if ( pec )
+            {
+            std::fprintf( stderr,
+                "mcaRec: recipe file permissions not set: %s.
+",
+                pec.message().c_str() );
+            }
 #endif // PAC_PLCNEXT
         }
     return 0;
