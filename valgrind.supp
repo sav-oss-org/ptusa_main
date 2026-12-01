@@ -11,23 +11,25 @@
 #
 
 # #1524: test fixtures allocate objects with new/new[] directly in
-# TestBody() and never free them.
+# TestBody() and never free them.  Valgrind suppression patterns
+# match a contiguous frame prefix, so these entries only cover
+# allocations issued directly by a test body through the C++
+# operator new forms; stacks that merely pass through a test-body
+# frame are not suppressed.  Narrow removal belongs to #1524.
 {
-   leak-test-fixture-alloc-in-test-body
+   leak-test-fixture-new-in-test-body
    Memcheck:Leak
    match-leak-kinds: definite
-   fun:*
+   fun:_Znwm
    fun:*Test8TestBodyEv
 }
 
-# #1524: cipline_tech_object() allocates CIP buffers that nobody
-# releases afterwards.
 {
-   leak-cipline-tech-object-ctor
+   leak-test-fixture-new-array-in-test-body
    Memcheck:Leak
    match-leak-kinds: definite
-   fun:*
-   fun:_ZN19cipline_tech_objectC1EPKcjjS1_jjjjjj
+   fun:_Znam
+   fun:*Test8TestBodyEv
 }
 
 # #1524: the test-only init_and_alloc_DO_DI() and
@@ -40,45 +42,6 @@
    match-leak-kinds: definite
    fun:*
    fun:*init_and_alloc_*
-}
-
-# #1524: cip_stats::deserialize() allocates arrays loaded from the
-# CIP stats file.
-{
-   leak-cip-stats-deserialize
-   Memcheck:Leak
-   match-leak-kinds: definite
-   fun:*
-   fun:_ZN9cip_stats11deserializeERSi
-}
-
-# #1524: cip_stats::get_obj_stats() allocates per-object stat
-# arrays that nobody releases afterwards.
-{
-   leak-cip-stats-get-obj-stats
-   Memcheck:Leak
-   match-leak-kinds: definite
-   fun:*
-   fun:_ZN9cip_stats13get_obj_statsEPc
-}
-
-# #1524: lua states opened by test fixtures are never closed.  Lua
-# heap blocks are allocated through luaM_realloc_, and the state
-# block itself is allocated inside lua_newstate.
-{
-   leak-lua-state-heap
-   Memcheck:Leak
-   match-leak-kinds: definite
-   fun:*
-   fun:luaM_realloc_
-}
-
-{
-   leak-lua-state-block
-   Memcheck:Leak
-   match-leak-kinds: definite
-   fun:*
-   fun:lua_newstate
 }
 
 # #1524: subhook_new() leaks its internal hook structure.
