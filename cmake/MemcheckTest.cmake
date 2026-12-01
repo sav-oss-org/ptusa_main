@@ -26,7 +26,15 @@ set(MEMCHECK_DEFAULT_EXCLUDE
     # get_delta_millisec00 measures wall-clock deltas with a fixed
     # tolerance; memcheck's slowdown pushes the measured values out
     # of it intermittently.
-    toLuapp.tolua_PAC_dev_get_delta_millisec00)
+    toLuapp.tolua_PAC_dev_get_delta_millisec00
+    # Tests that fail in any single-process Linux run regardless of
+    # order, the same ones as in MAIN_TEST_SHUFFLE_FILTER in
+    # CMakeLists.txt; they only pass as separate ctest processes.
+    SRAM.storage_directory_create_error_logged
+    SRAM.storage_directory_write_error_logged
+    project_manager.proc_main_params
+    uni_io_manager.read_inputs
+    uni_io_manager.write_outputs)
 
 function(run_memcheck_test target)
     if(NOT MEMORY_CHECK)
