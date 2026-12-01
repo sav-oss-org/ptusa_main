@@ -1,3 +1,9 @@
+#ifdef PAC_PLCNEXT
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+#endif
+
 #include "mcaRec.h"
 #include "device/device.h"
 #include "cip_tech_def.h"
@@ -8,6 +14,10 @@
 #endif // MSAPANEL
 
 #ifdef PAC_PLCNEXT
+#include <cerrno>
+#include <fcntl.h>
+#include <unistd.h>
+
 #include <cstdlib>
 #include <string>
 using namespace std::string_literals;
@@ -51,17 +61,40 @@ bool IsInsideRoot( const std::filesystem::path& rootPath,
             && *inside.begin() == std::filesystem::path{ ".." } );
 }
 
+#ifdef PAC_PLCNEXT
+/// Opens the validated recipe file without following a
+/// leaf symbolic link. A missing file is created with
+/// O_EXCL so that a racing link is not reused here.
+FILE* OpenRecipeFile( const std::string& path )
+{
+    int fd{ ::open( path.c_str(), O_RDWR | O_NOFOLLOW ) };
+    if ( -1 == fd && ENOENT == errno )
+        {
+        fd = ::open( path.c_str(),
+            O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW, 0666 );
+        }
+    if ( -1 == fd ) return nullptr;
+    FILE* file{ fdopen( fd, "r+b" ) };
+    if ( nullptr == file ) ::close( fd );
+    return file;
+}
+#endif // PAC_PLCNEXT
+
 /// Writes the recipe image into a validated recipe file.
 int SaveRecipeMemoryToFile( const unsigned char* memory,
     unsigned long memorySize, const char* fileName )
 {
     std::string fname;
     if ( !MakeSafeRecipePath( fileName, fname ) ) return 1;
+#ifdef PAC_PLCNEXT
+    FILE* memFile = OpenRecipeFile( fname );
+#else
     FILE* memFile = fopen( fname.c_str(), "r+b" );
     if ( nullptr == memFile )
         {
         memFile = fopen( fname.c_str(), "w+b" );
         }
+#endif
     if ( memFile )
         {
         fseek( memFile, 0, SEEK_SET );
@@ -74,7 +107,8 @@ int SaveRecipeMemoryToFile( const unsigned char* memory,
         std::error_code pec;
         std::filesystem::permissions( fname,
             std::filesystem::perms::all,
-            std::filesystem::perm_options::replace, pec );
+            std::filesystem::perm_options::replace
+                | std::filesystem::perm_options::nofollow, pec );
         if ( pec )
             {
             G_LOG->error( "mcaRec: recipe file permissions not set: %s.",
@@ -95,7 +129,11 @@ int LoadRecipeMemoryFromFile( unsigned char* memory,
         return 1;
         }
     memset( memory, 0, memorySize );
+#ifdef PAC_PLCNEXT
+    FILE* memFile = OpenRecipeFile( path );
+#else
     FILE* memFile = fopen( path.c_str(), "r+b" );
+#endif
     if ( memFile )
         {
         size_t result = fread( memory, 1, memorySize, memFile );
@@ -160,6 +198,12 @@ bool MakeSafeRecipePath( const char* fileName, std::string& path )
         {
         RejectRecipeFileName(
             "the resulting path escapes the recipe root" );
+        return false;
+        }
+    std::error_code sec;
+    if ( std::filesystem::is_symlink( composedPath, sec ) || sec )
+        {
+        RejectRecipeFileName( "the name is a symbolic link" );
         return false;
         }
     path = composedPath.generic_string();
