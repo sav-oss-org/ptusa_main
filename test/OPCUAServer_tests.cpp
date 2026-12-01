@@ -30,6 +30,49 @@ TEST_F( OPCUA_server_test, evaluate_non_blocking )
     EXPECT_LT( elapsed.count(), 10 );
     }
 
+TEST_F( OPCUA_server_test, credentials )
+    {
+    // The server configuration may contain several token policies for
+    // different security policies, so check the policy types instead of
+    // their count.
+    auto has_token_type = []( const UA_ServerConfig* config,
+        UA_UserTokenType type ) -> bool
+        {
+        for ( auto i = 0u; i < config->accessControl.userTokenPoliciesSize; ++i )
+            {
+            if ( config->accessControl.userTokenPolicies[ i ].tokenType == type )
+                return true;
+            }
+        return false;
+        };
+
+    G_OPCUA_SERVER.set_credentials( "tester", "secret" );
+
+    auto res = G_OPCUA_SERVER.init_all_and_start();
+    ASSERT_EQ( UA_STATUSCODE_GOOD, res );
+
+    auto config = UA_Server_getConfig( G_OPCUA_SERVER.get_server() );
+    ASSERT_NE( nullptr, config );
+
+    // With credentials the anonymous login must be replaced by the
+    // username/password login.
+    EXPECT_TRUE( has_token_type( config, UA_USERTOKENTYPE_USERNAME ) );
+    EXPECT_FALSE( has_token_type( config, UA_USERTOKENTYPE_ANONYMOUS ) );
+
+    G_OPCUA_SERVER.shutdown();
+
+    // Without credentials the anonymous login stays available.
+    G_OPCUA_SERVER.set_credentials( "", "" );
+
+    res = G_OPCUA_SERVER.init_all_and_start();
+    ASSERT_EQ( UA_STATUSCODE_GOOD, res );
+
+    config = UA_Server_getConfig( G_OPCUA_SERVER.get_server() );
+    ASSERT_NE( nullptr, config );
+    EXPECT_TRUE( has_token_type( config, UA_USERTOKENTYPE_ANONYMOUS ) );
+    EXPECT_FALSE( has_token_type( config, UA_USERTOKENTYPE_USERNAME ) );
+    }
+
 TEST( OPCUA_server, evaluate )
     {
     G_OPCUA_SERVER.evaluate();  //Correct evaluate() with no initialization.
