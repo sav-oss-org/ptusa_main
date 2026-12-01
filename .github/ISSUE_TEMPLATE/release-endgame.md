@@ -26,16 +26,21 @@ labels: ["endgame-plan"]
 
 # Версия
 
-- [ ] Тег версии по политике CalVer из раздела «Versioning and Tags» документа
+- [ ] Создан и объединен (merge) PR с новым номером версии в строке
+      `project(ptusa_main VERSION ...)` файла `CMakeLists.txt`; формат
+      CalVer `YYYY.MM.DD.N` по разделу «Versioning and Tags» документа
       [docs/CONTRIBUTING.md](https://github.com/sav-oss-org/ptusa_main/blob/master/docs/CONTRIBUTING.md#versioning-and-tags);
-- [ ] Создан черновик релиза (draft) с автогруппировкой по префиксам
-      заголовков PR.
+      объединение (merge) означает решение о релизе;
+- [ ] Черновик релиза (draft) создан задачей `autocut-release` автоматически
+      на коммите объединения (merge commit), автогруппировка по префиксам
+      заголовков PR проверена.
 
 # Публикация
 
 - [ ] В начале описания релиза — сводка основных изменений на русском языке
       (правила: скилл `russian-tech-writing`);
-- [ ] Публикация релиза (Publish) выполнена.
+- [ ] Публикация релиза (Publish) выполнена; публикация создаёт тег
+      релиза с номером из `project(ptusa_main VERSION ...)`.
 
 # После релиза
 
