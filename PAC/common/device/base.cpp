@@ -311,6 +311,30 @@ void device::evaluate_io()
     //Do nothing by default.
     }
 //-----------------------------------------------------------------------------
+int device::debounce_state( int published, int raw, u_int_4 dt_msec,
+    uint32_t& change_ts )
+    {
+    if ( 0 == dt_msec )
+        {
+        return raw;
+        }
+
+    if ( published != raw )
+        {
+        if ( get_delta_millisec( change_ts ) > dt_msec )
+            {
+            published = raw;
+            change_ts = get_millisec();
+            }
+        }
+    else
+        {
+        change_ts = get_millisec();
+        }
+
+    return published;
+    }
+//-----------------------------------------------------------------------------
 bool device::parse_ip_address( const char* address, std::string& ip,
     unsigned int& port, unsigned int default_port )
     {

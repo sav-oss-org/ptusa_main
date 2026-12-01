@@ -1867,22 +1867,10 @@ void DI1::direct_off()
 //-----------------------------------------------------------------------------
 void DI1::evaluate_io()
     {
-    if ( auto dt = static_cast<u_int_4>( get_par( P_DT, 0 ) ); dt > 0 )
-        {
-        if ( current_state != get_DI( DI_INDEX ) )
-            {
-            if ( get_delta_millisec( state_change_time ) > dt )
-                {
-                current_state = get_DI( DI_INDEX );
-                state_change_time = get_millisec();
-                }
-            }
-        else
-            {
-            state_change_time = get_millisec();
-            }
-        }
-    else current_state = get_DI( DI_INDEX );
+    current_state = debounce_state( current_state,
+        get_DI( DI_INDEX ),
+        static_cast<u_int_4>( get_par( P_DT, 0 ) ),
+        state_change_time );
     }
 //-----------------------------------------------------------------------------
 int DI1::get_state() const
@@ -4263,29 +4251,16 @@ int virtual_device::get_state() const
 
 void virtual_device::evaluate_io()
     {
-    // Фильтр P_DT включен только у виртуального дискретного входа и
-    // повторяет логику DI1::evaluate_io().
+    // Фильтр P_DT включен только у виртуального
+    // дискретного входа.
     if ( !is_di_virt() )
         {
         return;
         }
 
-    if ( auto dt = static_cast<u_int_4>( get_par( P_DT, 0 ) ); dt > 0 )
-        {
-        if ( filtered_state != state )
-            {
-            if ( get_delta_millisec( state_change_time ) > dt )
-                {
-                filtered_state = state;
-                state_change_time = get_millisec();
-                }
-            }
-        else
-            {
-            state_change_time = get_millisec();
-            }
-        }
-    else filtered_state = state;
+    filtered_state = debounce_state( filtered_state, state,
+        static_cast<u_int_4>( get_par( P_DT, 0 ) ),
+        state_change_time );
     }
 
 bool virtual_device::is_active()
