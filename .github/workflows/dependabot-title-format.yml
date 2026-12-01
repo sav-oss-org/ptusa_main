@@ -26,15 +26,19 @@
 # pull_request runs get a read-only token; no pull request code is
 # checked out or executed, and the gate is exactly dependabot pull
 # requests. `synchronize` re-applies the format after each dependabot
-# push; `edited` catches dependabot's own title regeneration, and an
-# edit made by this workflow itself is ignored through the sender
-# gate. `workflow_dispatch` reformats one pull request that was
-# opened before the first run of the workflow.
+# push, which also covers dependabot's own title regeneration
+# because every dependabot title change ships with a push. There is
+# no `edited` trigger on purpose: human title edits stay untouched
+# because no edit event is processed, and gating on the sender
+# context is exactly the actor-based trust that Sonar rule
+# githubactions:S8232 forbids. `workflow_dispatch` reformats one
+# pull request that was opened before the first run of the
+# workflow.
 name: Dependabot title format
 
 on:
   pull_request_target:
-    types: [opened, reopened, synchronize, edited]
+    types: [opened, reopened, synchronize]
   workflow_dispatch:
     inputs:
       pull_number:
@@ -50,9 +54,7 @@ jobs:
   format-title:
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event.pull_request.user.login == 'dependabot[bot]' &&
-       (github.event.action != 'edited' ||
-        github.event.sender.login == 'dependabot[bot]'))
+      github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
       - name: Rewrite the title with code spans
