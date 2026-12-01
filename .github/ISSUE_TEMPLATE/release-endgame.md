@@ -23,7 +23,8 @@ labels: ["endgame-plan"]
 
 - [ ] Объединены (merge) все одобренные PR с успешно пройденными
       проверками из раздела «Очередь действий» плана цикла;
-- [ ] Заголовки объединённых PR содержат префиксы типов (`fix:`, `feat:`, `perf:`...);
+- [ ] Заголовки объединённых PR содержат префиксы типов
+      (`fix:`, `feat:`, `perf:`...);
       PR без префикса попадёт в раздел «Other changes» описания релиза;
 - [ ] Проверки CI в ветке `master` проходят успешно.
 
@@ -31,8 +32,8 @@ labels: ["endgame-plan"]
 
 - [ ] Создан и объединен (merge) PR с новым номером версии в строке
       `project(ptusa_main VERSION ...)` файла `CMakeLists.txt`; формат
-      CalVer `YYYY.MM.DD.N` по разделу «Versioning and Tags» документа
-      [docs/CONTRIBUTING.md](https://github.com/sav-oss-org/ptusa_main/blob/master/docs/CONTRIBUTING.md#versioning-and-tags);
+      CalVer `YYYY.MM.DD.N` по разделу «Versioning and Tags»
+      документа [docs/CONTRIBUTING.md][versioning-and-tags];
       объединение (merge) означает решение о релизе;
 - [ ] Черновик релиза (draft) создан задачей `autocut-release` автоматически
       на коммите объединения (merge commit), автогруппировка по префиксам
@@ -55,3 +56,5 @@ labels: ["endgame-plan"]
       число PR);
 - [ ] Незакрытые задачи перенесены, открыт план следующего цикла
       с меткой `iteration-plan`.
+
+[versioning-and-tags]: https://github.com/sav-oss-org/ptusa_main/blob/master/docs/CONTRIBUTING.md#versioning-and-tags
