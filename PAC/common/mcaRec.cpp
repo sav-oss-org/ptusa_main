@@ -201,7 +201,7 @@ bool MakeSafeRecipePath( const char* fileName, std::string& path )
         return false;
         }
     std::error_code sec;
-    if ( std::filesystem::is_symlink( composedPath, sec ) || sec )
+    if ( std::filesystem::is_symlink( composedPath, sec ) )
         {
         RejectRecipeFileName( "the name is a symbolic link" );
         return false;
