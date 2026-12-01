@@ -276,6 +276,42 @@ check_package() {
     fi
     echo '   ok: минимальная прошивка 26.0.0.'
 
+    # Ключ "id" не совпадает с "identifier": после id стоит кавычка.
+    # В режиме remote до сборки допустима метка @IMAGE_ID@.
+    chk_id=$(sed -n \
+        's/.*"id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' \
+        "$chk_manifest" | tr -d '\r')
+    case $chk_id in
+        ''|*'
+'*)
+            echo 'Поле id в манифесте должно состоять' >&2
+            echo 'из 12 шестнадцатеричных цифр.' >&2
+            return 1
+            ;;
+    esac
+    if [ "$MODE" = remote ] && [ "$chk_id" = '@IMAGE_ID@' ]; then
+        echo '   ok: поле id заполнится на контроллере.'
+    else
+        chk_id_hex=0
+        case $chk_id in
+            ????????????)
+                case $chk_id in
+                    *[!0-9a-f]*)
+                        ;;
+                    *)
+                        chk_id_hex=1
+                        ;;
+                esac
+                ;;
+        esac
+        if [ "$chk_id_hex" != 1 ]; then
+            echo 'Поле id в манифесте должно состоять' >&2
+            echo 'из 12 шестнадцатеричных цифр.' >&2
+            return 1
+        fi
+        echo '   ok: поле id образа.'
+    fi
+
     chk_image="Image=localhost/${NAME}:${VERSION}"
     if grep -F -x -- "$chk_image" "$chk_quadlet" >/dev/null 2>&1; then
         echo '   ok: строка Image совпадает с версией.'
@@ -643,6 +679,14 @@ cp /tmp/${NAME}-meta/app_info.json \
     /tmp/${NAME}-app/app_info.json
 sed -i "s|@IMAGE_ID@|\${ID}|" \
     /tmp/${NAME}-app/app_info.json
+if grep -q '@IMAGE_ID@' /tmp/${NAME}-app/app_info.json; then
+    echo 'В манифесте осталась метка id образа.' >&2
+    exit 1
+fi
+if ! grep -q "\"id\": \"\${ID}\"" /tmp/${NAME}-app/app_info.json; then
+    echo 'Поле id в манифесте не заполнено.' >&2
+    exit 1
+fi
 echo '   проверка образа запуском:'
 podman run --rm localhost/${NAME}:$VERSION -h 2>&1 | head -3 || true
 rm -f /tmp/$NAME.app
