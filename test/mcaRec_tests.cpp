@@ -103,11 +103,16 @@ public:
         {
         const auto salt { std::chrono::steady_clock::now()
             .time_since_epoch().count() };
-        m_runDir = m_previous / ( "ptusa_" + name + "_"
-            + std::to_string( salt ) );
+        m_tag = "ptusa_" + name + "_" + std::to_string( salt );
+        m_runDir = m_previous / m_tag;
         std::filesystem::create_directories( m_runDir );
         std::filesystem::current_path( m_runDir );
         }
+
+    /// Unique tag shared by files placed next to the run
+    /// directory, so runs never reuse parent-level names.
+    const std::string& tag() const { return m_tag; }
+
     ~RunDirGuard()
         {
         std::filesystem::current_path( m_previous );
@@ -120,6 +125,7 @@ public:
 private:
     std::filesystem::path m_previous;
     std::filesystem::path m_runDir;
+    std::string m_tag;
     };
 
 } // namespace
@@ -162,28 +168,36 @@ TEST( RecipePathValidation, ManagersRefuseUnsafeFileNames )
 
     // Parent sentinel: refusing an unsafe name must not
     // create or modify any file above the run directory.
-    std::ofstream sentinel { "../tmp1621_sentinel.bin",
+    // Both parent-level names reuse the guard's unique tag,
+    // so the test can neither collide with nor destroy a
+    // pre-existing parent-level file, and it removes only
+    // files that it created itself.
+    const std::string sentinelName { "../" + guard.tag()
+        + "_sentinel.bin" };
+    const std::string evilName { "../" + guard.tag()
+        + "_evil.bin" };
+    std::ofstream sentinel { sentinelName,
         std::ios::binary | std::ios::trunc };
     sentinel << "sentinel";
     sentinel.close();
 
     auto lineNo = 1;
     TRecipeManager lineMgr( lineNo );
-    EXPECT_EQ( 1, lineMgr.SaveToFile( "../tmp1621_evil.bin" ) );
-    EXPECT_EQ( 1, lineMgr.LoadFromFile( "../tmp1621_evil.bin" ) );
+    EXPECT_EQ( 1, lineMgr.SaveToFile( evilName.c_str() ) );
+    EXPECT_EQ( 1, lineMgr.LoadFromFile( evilName.c_str() ) );
     TMediumRecipeManager mediumMgr(
         TMediumRecipeManager::MT_CAUSTIC );
     EXPECT_EQ( 1, mediumMgr.SaveToFile( "sub/tmp1621_evil.bin" ) );
     EXPECT_EQ( 1, mediumMgr.LoadFromFile( "C:/tmp1621_evil.bin" ) );
 
-    std::FILE* probe { std::fopen( "../tmp1621_evil.bin", "rb" ) };
+    std::FILE* probe { std::fopen( evilName.c_str(), "rb" ) };
     if ( nullptr != probe )
         {
         std::fclose( probe );
         FAIL() << "unsafe save created a file above the run dir";
         }
-    EXPECT_EQ( "sentinel", ReadTextFile( "../tmp1621_sentinel.bin" ) );
-    std::remove( "../tmp1621_sentinel.bin" );
+    EXPECT_EQ( "sentinel", ReadTextFile( sentinelName ) );
+    std::remove( sentinelName.c_str() );
     }
 
 TEST( RecipePathValidation, RejectsLeafSymbolicLinks )
