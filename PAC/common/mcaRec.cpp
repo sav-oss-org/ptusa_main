@@ -246,7 +246,20 @@ bool MakeSafeRecipePath( const char* fileName, std::string& path )
         return false;
         }
     std::error_code sec;
-    if ( std::filesystem::is_symlink( composedPath, sec ) )
+    const bool leaf_is_link{ std::filesystem::is_symlink(
+        composedPath, sec ) };
+    // Only the missing leaf of a new save is an expected
+    // inspection miss; any other error leaves the symlink
+    // check inconclusive, so the name is refused instead
+    // of being opened through a link that escaped notice.
+    if ( sec
+        && std::errc::no_such_file_or_directory != sec )
+        {
+        RejectRecipeFileName(
+            "the symbolic link check failed" );
+        return false;
+        }
+    if ( leaf_is_link )
         {
         RejectRecipeFileName( "the name is a symbolic link" );
         return false;
