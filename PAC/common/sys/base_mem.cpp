@@ -184,8 +184,8 @@ int SRAM::safe_save()
             error_logged = true;
             }
 
-        last_error_msg = "cannot create temporary file ("
-            + tmp_path.string() + ") : " + strerror( err );
+        last_error_msg = "cannot create temporary file (" + tmp_path.string() +
+                         ") : " + strerror( err );
 
         return 1;
         }
@@ -201,10 +201,8 @@ int SRAM::safe_save()
             {
             // Формируем текст о частичной записи один раз:
             // он идёт и в лог, и наружу через get_last_error().
-            last_error_msg =
-                "write error: wrote " + std::to_string( res )
-                + " of " + std::to_string( get_size() )
-                + " bytes";
+            last_error_msg = "write error: wrote " + std::to_string( res ) +
+                             " of " + std::to_string( get_size() ) + " bytes";
             G_LOG->error( "SRAM() - ERROR: fwrite (%s): %s",
                 tmp_path.string().c_str(), last_error_msg.c_str() );
             fclose( temp );
@@ -231,8 +229,7 @@ int SRAM::safe_save()
                     "SRAM() - ERROR: FlushFileBuffers (%s) failed (%lu).",
                     file_path.string().c_str(), GetLastError() );
 
-                last_error_msg =
-                    "flush of the temporary file failed";
+                last_error_msg = "flush of the temporary file failed";
 
                 fclose( temp );
                 return 2;
@@ -257,8 +254,7 @@ int SRAM::safe_save()
                 tmp_path.string().c_str(), file_path.string().c_str(),
                 ec.message().c_str() );
             last_error_msg =
-                "cannot replace the parameters file : "
-                + ec.message();
+                "cannot replace the parameters file : " + ec.message();
             return 3;
             }
 

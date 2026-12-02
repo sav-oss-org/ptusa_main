@@ -227,11 +227,10 @@ TEST( PAC_info, force_save_params_failure_logged )
 
     auto output = testing::internal::GetCapturedStdout();
 
-    const std::string marker =
-        "failed: cannot create temporary file";
+    const std::string marker = "failed: cannot create temporary file";
     size_t count = 0;
-    for ( auto pos = output.find( marker );
-        pos != std::string::npos; pos = output.find( marker, pos + 1 ) )
+    for ( auto pos = output.find( marker ); pos != std::string::npos;
+        pos = output.find( marker, pos + 1 ) )
         {
         count++;
         }
@@ -244,12 +243,12 @@ TEST( PAC_info, force_save_params_failure_logged )
     char buff[ MAX_SIZE ] = { 0 };
     G_PAC_INFO()->save_device( buff );
     EXPECT_NE( nullptr, std::strstr( buff, "\tCMD=1,\n" ) );
-    EXPECT_NE( nullptr, std::strstr( buff,
-        "Force saving parameters" ) );
+    EXPECT_NE( nullptr, std::strstr( buff, "Force saving parameters" ) );
 
     // Успешное сохранение очищает код и текст ответа команды.
-    EXPECT_EQ( 0, G_PAC_INFO()->set_cmd( "CMD", 0,
-        static_cast<double>( PAC_info::COMMANDS::FORCE_SAVE_PARAMS ) ) );
+    EXPECT_EQ(
+        0, G_PAC_INFO()->set_cmd( "CMD", 0,
+               static_cast<double>( PAC_info::COMMANDS::FORCE_SAVE_PARAMS ) ) );
 
     buff[ 0 ] = 0;
     G_PAC_INFO()->save_device( buff );

@@ -443,7 +443,7 @@ const unsigned int LEGACY_RINSE_CIRC_TIME_OLD = 300;
 inline bool is_legacy_rinse_circ_time( unsigned int value )
     {
     return value == LEGACY_RINSE_CIRC_TIME ||
-        value == LEGACY_RINSE_CIRC_TIME_OLD;
+           value == LEGACY_RINSE_CIRC_TIME_OLD;
     }
 
 //+++Параметры для самоочистки+++

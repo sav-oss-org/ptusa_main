@@ -1751,36 +1751,37 @@ TEST( cipline_tech_object, ResetWP )
 class legacy_line24_case
     {
     public:
-    cipline_tech_object cip1;
-    virtual_motor np;
+        cipline_tech_object cip1;
+        virtual_motor np;
 
-    explicit legacy_line24_case( float signal_value )
-        : cip1( "CIP1", 1, 1, "CIP1", 1, 1, 200, 200, 200, 200 )
-        , np( "LINE1M103" )
-        {
-        InitCipDevices();
-        lua_manager::get_instance()->set_Lua( lua_open() );
-        cip1.initline();
-        InitStationParams();
-        cip1.NP = reinterpret_cast<i_DO_AO_device*>( &np );
+        explicit legacy_line24_case( float signal_value ) :
+            cip1( "CIP1", 1, 1, "CIP1", 1, 1, 200, 200, 200, 200 ),
+            np( "LINE1M103" )
+            {
+            InitCipDevices();
+            lua_manager::get_instance()->set_Lua( lua_open() );
+            cip1.initline();
+            InitStationParams();
+            cip1.NP = reinterpret_cast<i_DO_AO_device*>( &np );
 
-        auto* rm = cip1.lineRecipes;
-        const auto curRec = rm->getCurrentRecipe();
-        rm->ResetRecipeToDefaults( curRec );
-        EXPECT_EQ( 0, rm->setRecipeValue( curRec,
-            TRecipeManager::RV_SIGNAL_PUMP_RUNNING, signal_value ) );
-        cip1.rt_par_float[ P_SELECT_REC ] =
-            static_cast<float>( curRec + 1 );
-        EXPECT_EQ( 0, cip1.evaluate() );
-        EXPECT_EQ( signal_value,
-            cip1.rt_par_float[ P_SIGNAL_PUMP_RUNNING ] );
-        }
+            auto* rm = cip1.lineRecipes;
+            const auto curRec = rm->getCurrentRecipe();
+            rm->ResetRecipeToDefaults( curRec );
+            EXPECT_EQ(
+                0, rm->setRecipeValue( curRec,
+                       TRecipeManager::RV_SIGNAL_PUMP_RUNNING, signal_value ) );
+            cip1.rt_par_float[ P_SELECT_REC ] =
+                static_cast<float>( curRec + 1 );
+            EXPECT_EQ( 0, cip1.evaluate() );
+            EXPECT_EQ(
+                signal_value, cip1.rt_par_float[ P_SIGNAL_PUMP_RUNNING ] );
+            }
 
-    ~legacy_line24_case()
-        {
-        ClearCipDevices();
-        G_LUA_MANAGER->free_Lua();
-        }
+        ~legacy_line24_case()
+            {
+            ClearCipDevices();
+            G_LUA_MANAGER->free_Lua();
+            }
     };
 
 TEST( cipline_tech_object, legacy_line24_circ_time_guard )
@@ -1832,8 +1833,7 @@ TEST( cipline_tech_object, legacy_line24_signal_600_present )
 
     EXPECT_EQ( 0, f.cip1.init_object_devices() );
     ASSERT_NE( nullptr, f.cip1.dev_upr_pump_running );
-    EXPECT_EQ( dm->get_device( "LINE1DO600" ),
-        f.cip1.dev_upr_pump_running );
+    EXPECT_EQ( dm->get_device( "LINE1DO600" ), f.cip1.dev_upr_pump_running );
     EXPECT_EQ( 600.0f, f.cip1.rt_par_float[ P_SIGNAL_PUMP_RUNNING ] );
     EXPECT_FALSE( f.cip1.legacy_line24_warning_shown );
     }
