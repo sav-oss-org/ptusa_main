@@ -116,6 +116,8 @@
       "description": "ACF application (PAC_PC): ptusa_main and *.app packaging only",
       "inherits": "ACF-default",
       "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "PTUSA_APP_NAME": "ptusamain",
         "PTUSA_APP_EXEC_ARGS": "main.plua"
       }
     },
@@ -126,6 +128,7 @@
       "inherits": "build-windows-AXCF2000-2026-LTS-Acf-Release",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
+        "PTUSA_APP_NAME": "ptusamain_debug",
         "PTUSA_APP_EXEC_ARGS": "-d main.plua"
       }
     },

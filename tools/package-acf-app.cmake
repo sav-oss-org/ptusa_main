@@ -12,10 +12,14 @@
 #
 # Запуск (обычно через цель acf_package; в PowerShell значения -D
 # с точками берутся в кавычки):
-#   cmake "-DCFG=Debug" "-DVERSION=1.0.2" "-DHOST=192.0.2.10" ^
+#   cmake "-DCFG=Debug" "-DNAME=ptusamain_debug" ^
+#       "-DVERSION=<major>.<minor>.<patch>" "-DHOST=192.0.2.10" ^
 #       "-DMODE=remote" ^
 #       "-DBUILD_DIR=P:/ptusa_main/bin/build/AXCF2000-Acf" ^
 #       -P P:/ptusa_main/tools/package-acf-app.cmake
+#
+# Версия обязательна: цель acf_package передаёт значение из
+# CMakeLists.txt, при ручном вызове задайте -DVERSION.
 #
 # Источники параметров (по убыванию приоритета):
 #   1) -D<ИМЯ>=... в командной строке (цель задаёт -DHOST и -DKEY);
@@ -40,8 +44,15 @@ endif()
 if(NOT DEFINED NAME OR NAME STREQUAL "")
     set(NAME "ptusamain")
 endif()
+
+get_filename_component(SRC "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
+
+# Версию передаёт цель acf_package (из CMakeLists.txt) или аргумент -D.
 if(NOT DEFINED VERSION OR VERSION STREQUAL "")
-    set(VERSION "1.0.2")
+    message(FATAL_ERROR
+        "Не задана версия пакета. Цель acf_package передаёт версию из "
+        "CMakeLists.txt; при ручном вызове задайте "
+        "-DVERSION=<major>.<minor>.<patch>.")
 endif()
 if(NOT DEFINED EXEC_ARGS OR EXEC_ARGS STREQUAL "")
     if(DEFINED IOL_EXEC_ARGS AND NOT IOL_EXEC_ARGS STREQUAL "")
@@ -53,8 +64,6 @@ endif()
 if(EXEC_ARGS STREQUAL "")
     set(EXEC_ARGS "main.plua")
 endif()
-
-get_filename_component(SRC "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
 
 if(NOT DEFINED BUILD_DIR OR BUILD_DIR STREQUAL "")
     set(BUILD_DIR "${SRC}/bin/build/AXCF2000-Acf")
@@ -82,7 +91,7 @@ if(NOT DEFINED IDENTIFIER OR IDENTIFIER STREQUAL "")
     endif()
 endif()
 if(IDENTIFIER STREQUAL "")
-    set(IDENTIFIER "10000000000002")
+    set(IDENTIFIER "10000000000001")
 endif()
 
 set(APP_TARGET "$ENV{IOL_TARGET}")
@@ -131,7 +140,7 @@ endif()
 
 if(NOT VERSION MATCHES "^([0-9]+)\\.([0-9]+)\\.([0-9]+)$")
     message(FATAL_ERROR "Версия должна быть <major>.<minor>.<patch>, "
-        "например 1.0.2 (получено '${VERSION}').")
+        "например 26.11.11 (получено '${VERSION}').")
 endif()
 foreach(part ${CMAKE_MATCH_1} ${CMAKE_MATCH_2} ${CMAKE_MATCH_3})
     if(part GREATER 255)

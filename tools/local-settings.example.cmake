@@ -24,8 +24,8 @@ set(IOL_SSH_KEY "${HOME_DIR}/.ssh/axcf.ppk")
 # Каталог PLCnext SDK (по умолчанию C:/CLI/sdks/AXCF2000EA/2026.0).
 #set(IOL_SDK "C:/CLI/sdks/AXCF2000EA/2026.0")
 
-# Идентификатор приложения, 14 цифр (по умолчанию 10000000000002).
-#set(IOL_IDENTIFIER "10000000000002")
+# Идентификатор приложения, 14 цифр (по умолчанию 10000000000001).
+#set(IOL_IDENTIFIER "10000000000001")
 
 # Аргументы запуска в quadlet (по умолчанию main.plua; для отладки -d main.plua).
 #set(IOL_EXEC_ARGS "-d main.plua")

@@ -34,9 +34,9 @@
 
 ```cmd
 tools\package-acf-app.cmd
-tools\package-acf-app.cmd Debug 1.0.2
-tools\package-acf-app.cmd Debug 1.0.2 "-d main.plua"
-tools\package-acf-app.cmd Release 1.0.3
+tools\package-acf-app.cmd Debug
+tools\package-acf-app.cmd Debug "" "-d main.plua"
+tools\package-acf-app.cmd Release "" "" 192.0.2.10
 ```
 
 ## Режимы упаковки
@@ -64,8 +64,9 @@ tools\package-acf-app.cmd Release 1.0.3
 подставляет поле `id` образа на устройстве и проверяет
 записанное поле `id`.
 
-Идентификатор `IOL_IDENTIFIER` обязателен во всех режимах.
-Пустое значение даёт ошибку `Не задан IOL_IDENTIFIER (14 цифр).`.
+Идентификатор `IOL_IDENTIFIER` задаёт приложение на контроллере. Для
+`ptusamain` значение постоянно: `10000000000001`. Переопределить можно
+переменной окружения или в `tools\local-settings.cmake`.
 
 Список проверок приведён в разделе
 [«Проверки формата пакета»](#проверки-формата-пакета).
@@ -73,7 +74,7 @@ tools\package-acf-app.cmd Release 1.0.3
 Примеры режима `check`:
 
 ```sh
-IOL_MODE=check IOL_IDENTIFIER=10000000000002 sh tools/mkapp-pac.sh bin/build/AXCF2000-Acf/Debug/ptusa_main 1.0.2
+IOL_MODE=check IOL_IDENTIFIER=10000000000001 sh tools/mkapp-pac.sh bin/build/AXCF2000-Acf/Debug/ptusa_main 26.11.11
 ```
 
 ```sh
@@ -81,7 +82,7 @@ ctest --test-dir bin/build/AXCF2000EA_2026.0 -R acf_package
 ```
 
 ```cmd
-cmake -DMODE=check "-DVERSION=1.0.2" "-DIDENTIFIER=10000000000002" -P tools/package-acf-app.cmake
+cmake -DMODE=check "-DVERSION=26.11.11" "-DIDENTIFIER=10000000000001" -P tools/package-acf-app.cmake
 ```
 
 Режим `local` собирает образ и пакет приложения на Linux
@@ -91,7 +92,7 @@ cmake -DMODE=check "-DVERSION=1.0.2" "-DIDENTIFIER=10000000000002" -P tools/pack
 `Режим local требует Linux (tar, mksquashfs, права POSIX).`.
 
 ```sh
-IOL_MODE=local IOL_SDK=/opt/pxc/sdks/AXCF2000EA/2026.0 IOL_IDENTIFIER=10000000000002 sh tools/mkapp-pac.sh bin/build/AXCF2000EA_2026.0/Release/ptusa_main 1.0.2
+IOL_MODE=local IOL_SDK=/opt/pxc/sdks/AXCF2000EA/2026.0 IOL_IDENTIFIER=10000000000001 sh tools/mkapp-pac.sh bin/build/AXCF2000EA_2026.0/Release/ptusa_main 26.11.11
 ```
 
 Конвейер CI для `AXCF2000EA` собирает пакет в режиме `local`
@@ -104,16 +105,16 @@ IOL_MODE=local IOL_SDK=/opt/pxc/sdks/AXCF2000EA/2026.0 IOL_IDENTIFIER=1000000000
 с кодом 1.
 
 1. Идентификатор состоит ровно из 14 цифр, например
-   `10000000000002`.
+   `10000000000001`.
 2. Версия в манифесте имеет вид `<major>.<minor>.<patch>.0`;
    каждое из трёх чисел лежит в диапазоне от 0 до 255.
-   Номер `1.0.2` даёт в манифесте строку `1.0.2.0`.
+   Номер `26.11.11` даёт в манифесте строку `26.11.11.0`.
 3. Поле `target` равно `AXC F 2000 EA`.
 4. Поле `minfirmware_version` равно `26.0.0`.
 5. Поле `id` — 12 шестнадцатеричных цифр, либо метка `@IMAGE_ID@`.
 6. Квадлет содержит строку `Image=localhost/<имя>:<версия>`,
    и текст после двоеточия в имени образа совпадает с версией,
-   переданной упаковщику, например `1.0.2`.
+   переданной упаковщику, например `26.11.11`.
 7. Строка `Exec=` присутствует, значение непустое и не содержит
    ни имя файла бинарника (`ptusa_main`), ни имя приложения
    (`ptusamain`).
@@ -223,13 +224,13 @@ set(IOL_SSH_KEY "$ENV{USERPROFILE}/.ssh/axcf.ppk")
 
 ```cmd
 rem аргумент сценария .cmd
-tools\package-acf-app.cmd Release 1.0.3 "" 192.0.2.10
+tools\package-acf-app.cmd Release "" "" 192.0.2.10 "" 192.0.2.10
 
 rem кэш-переменная CMake, требуется реконфигурация
 cmake --preset build-windows-AXCF2000-2026-LTS-Acf-Debug -DPTUSA_APP_HOST=192.0.2.10
 
 rem прямой вызов сценария; в PowerShell значения -D с точками берутся в кавычки
-cmake "-DCFG=Debug" "-DVERSION=1.0.2" "-DHOST=192.0.2.10" -P tools/package-acf-app.cmake
+cmake "-DCFG=Debug" "-DVERSION=26.11.11" "-DHOST=192.0.2.10" -P tools/package-acf-app.cmake
 ```
 
 ## Создание ключа SSH
@@ -341,7 +342,7 @@ cmake --build bin\build\AXCF2000-Acf --target acf_package
 | `IOL_HOST` | адрес контроллера, например `192.0.2.10` |
 | `IOL_SSH_KEY` | ключ PuTTY `*.ppk` |
 | `IOL_SSH` и `IOL_SCP` | команды целиком; переопределяют `IOL_HOST` и `IOL_SSH_KEY` |
-| `IOL_IDENTIFIER` | идентификатор приложения, 14 цифр (по умолчанию `10000000000002`) |
+| `IOL_IDENTIFIER` | идентификатор приложения, 14 цифр (по умолчанию `10000000000001`) |
 | `IOL_EXEC_ARGS` | аргументы запуска в квадлете, например `-d main.plua` |
 | `IOL_DRYRUN=1` | сухой прогон (`dry run`): `ssh` и `scp` заменяются на `echo`, проверки наличия SDK и бинарника пропускаются; в режимах `check` и `remote` пакет не создаётся; в режиме `local` сухой прогон завершается ошибкой, для проверки без сборки нужен `IOL_MODE=check` |
 | `IOL_MODE` | режим упаковки: `check`, `local` или `remote`; по умолчанию `remote` |
@@ -405,16 +406,37 @@ cmake --build bin\build\AXCF2000-Acf --target acf_package
 в WBM (`App management → Uninstall`), том `podman` — командой
 `podman volume rm <имя>-data`, если данные не нужны.
 
-## Версия и аргументы запуска
+## Имя, версия и аргументы запуска
 
-Версия пакета задаётся кэш-переменной `PTUSA_APP_VERSION` (по умолчанию
-`1.0.2`), аргументы запуска — `PTUSA_APP_EXEC_ARGS`. Пресет
+Имя пакета задаёт кэш-переменная `PTUSA_APP_NAME`. Release-пресет
+оставляет `ptusamain`, Debug-пресет задаёт `ptusamain_debug`: имена
+различают файлы пакетов, теги образов и тома данных. Идентификатор
+у обоих пакетов один (`10000000000001`), поэтому в WBM одновременно
+находится только одно приложение: установка Debug заменяет Release
+и наоборот. Данные лежат в разных томах (`ptusamain-data`
+и `ptusamain_debug-data`), каталог проекта `/main` общий.
+
+Версия программы задаётся один раз — в `project(ptusa_main VERSION …)`
+в `CMakeLists.txt` (строка 9), сейчас `2026.11.11.0`. Версия пакета
+вычисляется из неё: год без века, месяц и день, то есть `26.11.11`,
+в манифесте `26.11.11.0`. Ограничение ACF — каждое поле от 0 до 255,
+поэтому год записывается двумя цифрами. При смене версии программы
+кэш `PTUSA_APP_VERSION` обновляется автоматически при следующей
+конфигурации; значение, заданное вручную, сохраняется. Вернуть
+вычисление: `cmake -U PTUSA_APP_VERSION <каталог>`.
+
+Других мест с версией нет: цель `acf_package` передаёт значение
+в сценарий, а `tools\package-acf-app.cmd` берёт готовое значение
+из `bin\build\AXCF2000-Acf\CMakeCache.txt`. При ручном вызове
+`package-acf-app.cmake` аргумент `-DVERSION` обязателен.
+
+Аргументы запуска задаёт `PTUSA_APP_EXEC_ARGS`. Пресет
 `build-windows-AXCF2000-2026-LTS-Acf-Debug` задаёт значение `-d main.plua`,
 поэтому `acf_package` из Debug-сборки создаёт отладочный пакет. Значения
 переопределяются при конфигурации:
 
 ```cmd
-cmake --preset build-windows-AXCF2000-2026-LTS-Acf-Debug -DPTUSA_APP_VERSION=1.0.3
+cmake --preset build-windows-AXCF2000-2026-LTS-Acf-Debug -DPTUSA_APP_VERSION=26.11.12
 ```
 
 ## Автоупаковка после каждой сборки

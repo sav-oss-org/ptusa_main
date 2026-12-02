@@ -515,7 +515,32 @@ add_custom_target(install_app
 #bin/apps и bin/install/<устройство>/<конфигурация>/app.
 #Запуск: cmake --build <каталог сборки> --target acf_package
 #В Visual Studio — цель "acf_package" в CMake Targets View.
-set(PTUSA_APP_VERSION "1.0.2" CACHE STRING "Версия приложения ACF (*.app)")
+#Версия пакета ACF: по умолчанию из версии программы.
+#Например, версия программы 2026.11.11.0 даёт пакет 26.11.11.
+#Переопределение: -DPTUSA_APP_VERSION=...
+if(PROJECT_VERSION_MAJOR GREATER_EQUAL 2000)
+    math(EXPR _PTUSA_APP_YEAR "${PROJECT_VERSION_MAJOR} - 2000")
+else()
+    set(_PTUSA_APP_YEAR "${PROJECT_VERSION_MAJOR}")
+endif()
+set(_PTUSA_APP_VERSION_DEFAULT
+    "${_PTUSA_APP_YEAR}.${PROJECT_VERSION_MINOR}.${PROJECT_VERSION_PATCH}")
+#При смене версии программы вычисленное значение обновляется в кэше
+#само; значение, заданное вручную, сохраняется.
+if(DEFINED PTUSA_APP_VERSION AND NOT PTUSA_APP_VERSION STREQUAL ""
+        AND DEFINED _PTUSA_APP_VERSION_PREV
+        AND PTUSA_APP_VERSION STREQUAL _PTUSA_APP_VERSION_PREV)
+    set(PTUSA_APP_VERSION "${_PTUSA_APP_VERSION_DEFAULT}" CACHE STRING
+        "Версия приложения ACF (*.app)" FORCE)
+else()
+    set(PTUSA_APP_VERSION "${_PTUSA_APP_VERSION_DEFAULT}" CACHE STRING
+        "Версия приложения ACF (*.app)")
+endif()
+set(_PTUSA_APP_VERSION_PREV "${_PTUSA_APP_VERSION_DEFAULT}" CACHE INTERNAL
+    "Версия приложения ACF из версии программы")
+#Имя приложения: у Debug-сборки суффикс _debug, чтобы различались
+#файлы пакетов, образы и тома данных.
+set(PTUSA_APP_NAME "ptusamain" CACHE STRING "Имя приложения ACF (*.app)")
 set(PTUSA_APP_EXEC_ARGS "main.plua" CACHE STRING "Exec= в quadlet (например '-d main.plua')")
 set(PTUSA_APP_HOST "" CACHE STRING "Адрес контроллера для упаковки (пусто = tools/local-settings.cmake или IOL_HOST)")
 set(PTUSA_APP_SSH_KEY "" CACHE STRING "Ключ PuTTY для упаковки (пусто = tools/local-settings.cmake или IOL_SSH_KEY)")
@@ -523,6 +548,7 @@ set(PTUSA_APP_SSH_KEY "" CACHE STRING "Ключ PuTTY для упаковки (�
 add_custom_target(acf_package
     COMMAND ${CMAKE_COMMAND}
         "-DCFG=$<CONFIG>"
+        "-DNAME=${PTUSA_APP_NAME}"
         "-DVERSION=${PTUSA_APP_VERSION}"
         "-DEXEC_ARGS=${PTUSA_APP_EXEC_ARGS}"
         "-DHOST=${PTUSA_APP_HOST}"
@@ -539,6 +565,7 @@ if(PTUSA_ACF_PACKAGE_AFTER_BUILD)
     add_custom_command(TARGET ptusa_main POST_BUILD
         COMMAND ${CMAKE_COMMAND}
             "-DCFG=$<CONFIG>"
+            "-DNAME=${PTUSA_APP_NAME}"
             "-DVERSION=${PTUSA_APP_VERSION}"
             "-DEXEC_ARGS=${PTUSA_APP_EXEC_ARGS}"
             "-DHOST=${PTUSA_APP_HOST}"
@@ -609,9 +636,9 @@ if(UNIX)
             ${CMAKE_COMMAND}
             -DMODE=check
             "-DCFG=$<CONFIG>"
-            -DVERSION=1.0.2
+            -DVERSION=1.2.3
             "-DBINARY=$<TARGET_FILE:${PROJECT_NAME}>"
-            -DIDENTIFIER=10000000000002
+            -DIDENTIFIER=10000000000001
             -DEXEC_ARGS=main.plua
             "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
             -P "${CMAKE_SOURCE_DIR}/tools/package-acf-app.cmake")
@@ -629,9 +656,9 @@ if(UNIX)
             ${CMAKE_COMMAND}
             -DMODE=check
             "-DCFG=$<CONFIG>"
-            -DVERSION=1.0.300
+            -DVERSION=1.2.300
             "-DBINARY=$<TARGET_FILE:${PROJECT_NAME}>"
-            -DIDENTIFIER=10000000000002
+            -DIDENTIFIER=10000000000001
             -DEXEC_ARGS=main.plua
             "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
             -P "${CMAKE_SOURCE_DIR}/tools/package-acf-app.cmake")
@@ -649,7 +676,7 @@ if(UNIX)
             ${CMAKE_COMMAND}
             -DMODE=check
             "-DCFG=$<CONFIG>"
-            -DVERSION=1.0.2
+            -DVERSION=1.2.3
             "-DBINARY=$<TARGET_FILE:${PROJECT_NAME}>"
             -DIDENTIFIER=12345
             -DEXEC_ARGS=main.plua
@@ -669,9 +696,9 @@ if(UNIX)
             ${CMAKE_COMMAND}
             -DMODE=check
             "-DCFG=$<CONFIG>"
-            -DVERSION=1.0.2
+            -DVERSION=1.2.3
             "-DBINARY=$<TARGET_FILE:${PROJECT_NAME}>"
-            -DIDENTIFIER=10000000000002
+            -DIDENTIFIER=10000000000001
             "-DEXEC_ARGS=-password x"
             "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
             -P "${CMAKE_SOURCE_DIR}/tools/package-acf-app.cmake")

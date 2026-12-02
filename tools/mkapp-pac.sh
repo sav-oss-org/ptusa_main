@@ -42,7 +42,7 @@ VERSION=${2:-}
 PROJECT_DIR=${3:-${IOL_PROJECT_DIR:-/home/admin/main}}
 
 NAME=${IOL_NAME:-ptusamain}
-IDENTIFIER=${IOL_IDENTIFIER:-}
+IDENTIFIER=${IOL_IDENTIFIER:-10000000000001}
 TARGET=${IOL_TARGET:-AXC F 2000 EA}
 FIRMWARE=${IOL_FIRMWARE:-26.0.0}
 SDK=${IOL_SDK:-}
@@ -531,7 +531,7 @@ if [ -z "$BINARY" ] || [ -z "$VERSION" ]; then
     exit 1
 fi
 if [ -z "$IDENTIFIER" ]; then
-    echo 'Не задан IOL_IDENTIFIER (14 цифр).'
+    echo 'Пустой идентификатор приложения: задайте IOL_IDENTIFIER (14 цифр).'
     exit 1
 fi
 

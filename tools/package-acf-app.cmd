@@ -6,9 +6,12 @@ rem     tools\package-acf-app.cmd [конфигурация] [версия] ["а
 rem
 rem Примеры:
 rem     tools\package-acf-app.cmd
-rem     tools\package-acf-app.cmd Debug 1.0.2
-rem     tools\package-acf-app.cmd Debug 1.0.2 "-d main.plua"
-rem     tools\package-acf-app.cmd Release 1.0.3 "" 192.0.2.10
+rem     tools\package-acf-app.cmd Debug
+rem     tools\package-acf-app.cmd Debug "" "-d main.plua"
+rem     tools\package-acf-app.cmd Release "" "" 192.0.2.10
+rem
+rem Версия по умолчанию берётся из версии программы: 2026.11.11.0
+rem даёт пакет 26.11.11. Имя Debug-пакета — ptusamain_debug.
 rem
 rem Адрес контроллера: если не задан аргументом, берётся из
 rem tools\local-settings.cmake, затем из IOL_HOST.
@@ -34,11 +37,24 @@ setlocal
 set "CFG=%~1"
 if "%CFG%"=="" set "CFG=Debug"
 set "VER=%~2"
-if "%VER%"=="" set "VER=1.0.2"
+if "%VER%"=="" (
+  for /f "tokens=2 delims==" %%a in (
+    'findstr /b /c:"PTUSA_APP_VERSION:STRING=" "%~dp0..\bin\build\AXCF2000-Acf\CMakeCache.txt" 2^>nul'
+  ) do set "VER=%%a"
+)
+if "%VER%"=="" (
+  echo Не задана версия пакета: укажите аргумент или настройте
+  echo каталог bin\build\AXCF2000-Acf пресетом ACF.
+  exit /b 1
+)
+
+set "VEROPT=-DVERSION=%VER%"
+set "NAMEOPT="
+if /i "%CFG%"=="Debug" set "NAMEOPT=-DNAME=ptusamain_debug"
 
 set "EXTRA="
 if not "%~3"=="" set "EXTRA=-DEXEC_ARGS=%~3"
 if not "%~4"=="" set "EXTRA2=-DHOST=%~4"
 
-cmake "-DCFG=%CFG%" "-DVERSION=%VER%" %EXTRA% %EXTRA2% -P "%~dp0package-acf-app.cmake"
+cmake "-DCFG=%CFG%" %NAMEOPT% %VEROPT% %EXTRA% %EXTRA2% -P "%~dp0package-acf-app.cmake"
 exit /b %ERRORLEVEL%
