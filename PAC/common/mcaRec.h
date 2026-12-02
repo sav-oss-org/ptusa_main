@@ -38,6 +38,15 @@
 ///@return true, если имя принято, иначе false.
 bool MakeSafeRecipePath( const char* fileName, std::string& path );
 
+///@brief Сравнивает имя с зарезервированными
+/// именами устройств Windows (`CON`, `NUL`, `COM1`).
+/// Расширение, регистр и хвостовые точки с пробелами
+/// не учитываются. Функция компилируется всегда, чтобы
+/// покрываться тестами на любой платформе.
+///@param fileName проверяемое имя файла.
+///@return true, если имя зарезервировано Windows.
+bool IsReservedWindowsDeviceName( const std::string& fileName );
+
 ///@class TRecipeManager mcaRec.h
 ///@brief Класс для хранения и работы с рецептами в энергонезависимой памяти контроллера для МСА
 class TRecipeManager

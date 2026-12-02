@@ -209,35 +209,12 @@ bool MakeSafeRecipePath( const char* fileName, std::string& path )
 #ifdef _WIN32
     // Windows resolves reserved device names to devices,
     // not files, even with an extension, so a plain-looking
-    // leaf still leaves the file system. Windows trims the
-    // trailing dots and spaces before resolving a name, so
-    // the comparison drops the extension and those trailing
-    // characters, and ignores the case.
-    static const char* const reserved_names[]
-        { "con", "prn", "aux", "nul",
-          "com1", "com2", "com3", "com4", "com5",
-          "com6", "com7", "com8", "com9",
-          "lpt1", "lpt2", "lpt3", "lpt4", "lpt5",
-          "lpt6", "lpt7", "lpt8", "lpt9" };
-    std::string base{ name.substr( 0, name.find( '.' ) ) };
-    while ( !base.empty()
-        && ( ' ' == base.back() || '.' == base.back() ) )
+    // leaf still leaves the file system.
+    if ( IsReservedWindowsDeviceName( name ) )
         {
-        base.pop_back();
-        }
-    for ( char& c : base )
-        {
-        c = static_cast< char >(
-            std::tolower( static_cast< unsigned char >( c ) ) );
-        }
-    for ( const char* reserved : reserved_names )
-        {
-        if ( base == reserved )
-            {
-            RejectRecipeFileName(
-                "the name is a reserved Windows device name" );
-            return false;
-            }
+        RejectRecipeFileName(
+            "the name is a reserved Windows device name" );
+        return false;
         }
 #endif // _WIN32
 #ifdef PAC_PLCNEXT
@@ -276,6 +253,35 @@ bool MakeSafeRecipePath( const char* fileName, std::string& path )
         }
     path = composedPath.generic_string();
     return true;
+}
+
+bool IsReservedWindowsDeviceName( const std::string& fileName )
+{
+    static const char* const reserved_names[]
+        { "con", "prn", "aux", "nul",
+          "com1", "com2", "com3", "com4", "com5",
+          "com6", "com7", "com8", "com9",
+          "lpt1", "lpt2", "lpt3", "lpt4", "lpt5",
+          "lpt6", "lpt7", "lpt8", "lpt9" };
+    std::string base{ fileName.substr( 0, fileName.find( '.' ) ) };
+    while ( !base.empty()
+        && ( ' ' == base.back() || '.' == base.back() ) )
+        {
+        base.pop_back();
+        }
+    for ( char& c : base )
+        {
+        c = static_cast< char >(
+            std::tolower( static_cast< unsigned char >( c ) ) );
+        }
+    for ( const char* reserved : reserved_names )
+        {
+        if ( base == reserved )
+            {
+            return true;
+            }
+        }
+    return false;
 }
 
 int TRecipeManager::startRecipeBlock = 0;

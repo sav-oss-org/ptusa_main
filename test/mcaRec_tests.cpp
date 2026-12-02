@@ -164,22 +164,35 @@ TEST( RecipePathValidation, RejectsEmptyNames )
 
 TEST( RecipePathValidation, RejectsWindowsDeviceNames )
     {
-#ifdef _WIN32
+    // The predicate is compiled and verified on every
+    // platform; only the MakeSafeRecipePath call site is
+    // enabled on Windows.
     const char* reservedNames[] { "CON", "con", "PRN",
         "AUX", "NUL", "nul.txt", "COM1", "com9.bin",
         "LPT3.LOG", "CON.txt", "COM1 .", "NUL ." };
     for ( const char* name : reservedNames )
         {
-        ExpectRejectedRecipeName( name );
+        EXPECT_TRUE( IsReservedWindowsDeviceName( name ) )
+            << name;
         }
 
-    // Similar but unreserved names stay acceptable.
+    const char* otherNames[] { "CONSOLE.log", "printer.exe",
+        "c0nfig.txt", "null.cpp", "auxiliary.dat" };
+    for ( const char* name : otherNames )
+        {
+        EXPECT_FALSE( IsReservedWindowsDeviceName( name ) )
+            << name;
+        }
+
+#ifdef _WIN32
+    for ( const char* name : reservedNames )
+        {
+        ExpectRejectedRecipeName( name );
+        }
     std::string path{ "sentinel" };
     EXPECT_TRUE( MakeSafeRecipePath( "CONSOLE.log", path ) );
     EXPECT_TRUE( MakeSafeRecipePath( "printer.exe", path ) );
     EXPECT_TRUE( MakeSafeRecipePath( "c0nfig.txt", path ) );
-#else
-    GTEST_SKIP() << "reserved device names are Windows-only";
 #endif
     }
 
