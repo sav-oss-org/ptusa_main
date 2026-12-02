@@ -162,6 +162,39 @@ TEST( RecipePathValidation, RejectsEmptyNames )
     EXPECT_TRUE( path.empty() );
     }
 
+TEST( RecipePathValidation, RejectsWindowsDeviceNames )
+    {
+#ifdef _WIN32
+    const char* reservedNames[] { "CON", "con", "PRN",
+        "AUX", "NUL", "nul.txt", "COM1", "com9.bin",
+        "LPT3.LOG", "CON.txt", "COM1 .", "NUL ." };
+    for ( const char* name : reservedNames )
+        {
+        ExpectRejectedRecipeName( name );
+        }
+
+    // Similar but unreserved names stay acceptable.
+    std::string path{ "sentinel" };
+    EXPECT_TRUE( MakeSafeRecipePath( "CONSOLE.log", path ) );
+    EXPECT_TRUE( MakeSafeRecipePath( "printer.exe", path ) );
+    EXPECT_TRUE( MakeSafeRecipePath( "c0nfig.txt", path ) );
+#else
+    GTEST_SKIP() << "reserved device names are Windows-only";
+#endif
+    }
+
+TEST( RecipePathValidation, SaveReportsOpenFailure )
+    {
+    RunDirGuard guard { "mcaRec_openfail" };
+
+    // A directory cannot be opened as a recipe file, so the
+    // save must report the failure instead of the success.
+    std::filesystem::create_directory( "blocked.bin" );
+    auto lineNo = 1;
+    TRecipeManager lineMgr( lineNo );
+    EXPECT_EQ( 1, lineMgr.SaveToFile( "blocked.bin" ) );
+    }
+
 TEST( RecipePathValidation, ManagersRefuseUnsafeFileNames )
     {
     RunDirGuard guard { "mcaRec_unsafe" };

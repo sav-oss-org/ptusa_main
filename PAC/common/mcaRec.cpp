@@ -28,7 +28,10 @@ using namespace std::string_literals;
 
 #include "utf2cp1251.h"
 
+#include <cctype>
+#include <cerrno>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <string>
 #include <system_error>
@@ -109,24 +112,30 @@ int SaveRecipeMemoryToFile( const unsigned char* memory,
         memFile = fopen( fname.c_str(), "w+b" );
         }
 #endif
-    if ( memFile )
+    if ( nullptr == memFile )
         {
-        fseek( memFile, 0, SEEK_SET );
-        fwrite( memory, 1, memorySize, memFile );
-#ifdef PAC_PLCNEXT
-        // chmod через system() исполнил бы синтаксис оболочки
-        // из имени файла рецепта, а fchmodat из libstdc++ с
-        // perm_options::nofollow сначала проверяет тип файла и
-        // оставляет гонку для подменённого симлинка. Поэтому
-        // режим ставится через fchmod уже открытого файла.
-        if ( 0 != ::fchmod( ::fileno( memFile ), 0777 ) )
-            {
-            G_LOG->error( "mcaRec: recipe file permissions not set: %s.",
-                std::strerror( errno ) );
-            }
-#endif // PAC_PLCNEXT
-        fclose( memFile );
+        // A failed open used to report the success code and
+        // silently lose the recipe image.
+        G_LOG->error(
+            "mcaRec: recipe file open for save failed: %s.",
+            std::strerror( errno ) );
+        return 1;
         }
+    fseek( memFile, 0, SEEK_SET );
+    fwrite( memory, 1, memorySize, memFile );
+#ifdef PAC_PLCNEXT
+    // chmod через system() исполнил бы синтаксис оболочки
+    // из имени файла рецепта, а fchmodat из libstdc++ с
+    // perm_options::nofollow сначала проверяет тип файла и
+    // оставляет гонку для подменённого симлинка. Поэтому
+    // режим ставится через fchmod уже открытого файла.
+    if ( 0 != ::fchmod( ::fileno( memFile ), 0777 ) )
+        {
+        G_LOG->error( "mcaRec: recipe file permissions not set: %s.",
+            std::strerror( errno ) );
+        }
+#endif // PAC_PLCNEXT
+    fclose( memFile );
     return 0;
 }
 
@@ -197,6 +206,40 @@ bool MakeSafeRecipePath( const char* fileName, std::string& path )
             "the name refers to the directory itself" );
         return false;
         }
+#ifdef _WIN32
+    // Windows resolves reserved device names to devices,
+    // not files, even with an extension, so a plain-looking
+    // leaf still leaves the file system. Windows trims the
+    // trailing dots and spaces before resolving a name, so
+    // the comparison drops the extension and those trailing
+    // characters, and ignores the case.
+    static const char* const reserved_names[]
+        { "con", "prn", "aux", "nul",
+          "com1", "com2", "com3", "com4", "com5",
+          "com6", "com7", "com8", "com9",
+          "lpt1", "lpt2", "lpt3", "lpt4", "lpt5",
+          "lpt6", "lpt7", "lpt8", "lpt9" };
+    std::string base{ name.substr( 0, name.find( '.' ) ) };
+    while ( !base.empty()
+        && ( ' ' == base.back() || '.' == base.back() ) )
+        {
+        base.pop_back();
+        }
+    for ( char& c : base )
+        {
+        c = static_cast< char >(
+            std::tolower( static_cast< unsigned char >( c ) ) );
+        }
+    for ( const char* reserved : reserved_names )
+        {
+        if ( base == reserved )
+            {
+            RejectRecipeFileName(
+                "the name is a reserved Windows device name" );
+            return false;
+            }
+        }
+#endif // _WIN32
 #ifdef PAC_PLCNEXT
     const char* rootText{ "/opt/main/" };
 #else
