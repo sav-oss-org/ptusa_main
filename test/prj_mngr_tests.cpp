@@ -706,6 +706,26 @@ Usage:
     EXPECT_EQ( "secret", G_OPCUA_SERVER.get_password() );
     std::remove( pass_file_crlf.c_str() );
 
+    // Пустой файл после успешного разбора
+    // не переиспользует ранее заданный пароль.
+    {
+    std::ofstream file( pass_file_empty );
+    }
+    testing::internal::CaptureStdout();
+    res = G_PROJECT_MANAGER->proc_main_params( argv_empty_file.size(),
+        argv_empty_file.data() );
+    output = testing::internal::GetCapturedStdout();
+    ASSERT_EQ( 1, res );
+
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
+    debug += tmp.str() + OPC_ERR_PASS_FILE_A + pass_file_empty
+        + OPC_ERR_PASS_FILE_EMPTY;
+    EXPECT_EQ( output, debug );
+
+    EXPECT_EQ( "tester", G_OPCUA_SERVER.get_user() );
+    EXPECT_EQ( "secret", G_OPCUA_SERVER.get_password() );
+    std::remove( pass_file_empty.c_str() );
+
     std::array<const char*, 14> argv_path{ "ptusa_main.exe", "--port", "20000",
         "--sys_path", "./sys/", "--path", "./", "--extra_paths", "./dairy_sys/",
         "--sleep_time", "5", "--no_io", "--read_only_io", "main.plua" };
