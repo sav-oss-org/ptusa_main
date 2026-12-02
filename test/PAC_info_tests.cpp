@@ -3,6 +3,7 @@
 #include "OPCUAServer.h"
 #include "lua_manager.h"
 #include "param_ex.h"
+#include "build_info.h"
 #include <cstdio>
 #include <cstring>
 #include <cerrno>
@@ -11,8 +12,8 @@
 class MockOPCUAServer : public OPCUA_server
     {
     public:
-        MOCK_METHOD( UA_StatusCode, init_all_and_start, (), ( override ) );
-        MOCK_METHOD( void, shutdown, (), ( override ) );
+        MOCK_METHOD( UA_StatusCode, init_all_and_start, ( ), ( override ) );
+        MOCK_METHOD( void, shutdown, ( ), ( override ) );
 
         MockOPCUAServer()
             {
@@ -40,10 +41,10 @@ TEST( PAC_info, OPCUA_server_start_fail )
     {
     MockOPCUAServer mockServer;
 
-    auto get_OPC_hook =
-        subhook_new( reinterpret_cast<void*>( &OPCUA_server::get_instance ),
-            reinterpret_cast<void*>( &MockOPCUAServer::get_mock_instance ),
-            SUBHOOK_64BIT_OFFSET );
+    auto get_OPC_hook = subhook_new(
+        reinterpret_cast<void*>( &OPCUA_server::get_instance ),
+        reinterpret_cast<void*>( &MockOPCUAServer::get_mock_instance ),
+        SUBHOOK_64BIT_OFFSET );
     subhook_install( get_OPC_hook );
 
     // Подготовка: сервер вернёт ошибку.
@@ -59,9 +60,8 @@ TEST( PAC_info, OPCUA_server_start_fail )
 
     // Тест не должен оставлять в общем объекте грязный результат команды
     // (текст ошибки запуска сервера), иначе он «протечёт» в соседние тесты.
-    EXPECT_EQ(
-        0, G_PAC_INFO()->set_cmd( "CMD", 0,
-               static_cast<double>( PAC_info::COMMANDS::CLEAR_RESULT_CMD ) ) );
+    EXPECT_EQ( 0, G_PAC_INFO()->set_cmd( "CMD", 0,
+        static_cast<double>( PAC_info::COMMANDS::CLEAR_RESULT_CMD ) ) );
 
     subhook_remove( get_OPC_hook );
     subhook_free( get_OPC_hook );
@@ -71,10 +71,10 @@ TEST( PAC_info, clear_result_cmd )
     {
     MockOPCUAServer mockServer;
 
-    auto get_OPC_hook =
-        subhook_new( reinterpret_cast<void*>( &OPCUA_server::get_instance ),
-            reinterpret_cast<void*>( &MockOPCUAServer::get_mock_instance ),
-            SUBHOOK_64BIT_OFFSET );
+    auto get_OPC_hook = subhook_new(
+        reinterpret_cast<void*>( &OPCUA_server::get_instance ),
+        reinterpret_cast<void*>( &MockOPCUAServer::get_mock_instance ),
+        SUBHOOK_64BIT_OFFSET );
     subhook_install( get_OPC_hook );
 
     // Подготовка: сервер вернёт ошибку, и ответ команды станет грязным.
@@ -94,9 +94,8 @@ TEST( PAC_info, clear_result_cmd )
     EXPECT_NE( nullptr, std::strstr( buff, "\tCMD_ANSWER=\"OPC UA" ) );
 
     // Команда очистки результата должна убирать и текст ответа команды.
-    EXPECT_EQ(
-        0, G_PAC_INFO()->set_cmd( "CMD", 0,
-               static_cast<double>( PAC_info::COMMANDS::CLEAR_RESULT_CMD ) ) );
+    EXPECT_EQ( 0, G_PAC_INFO()->set_cmd( "CMD", 0,
+        static_cast<double>( PAC_info::COMMANDS::CLEAR_RESULT_CMD ) ) );
 
     buff[ 0 ] = 0;
     G_PAC_INFO()->save_device( buff );
@@ -146,8 +145,8 @@ TEST( PAC_info, set_cmd )
     // умолчанию.
     G_PAC_INFO()->par[ PAC_info::P_IS_OPC_UA_SERVER_ACTIVE ] = 0;
     G_OPCUA_SERVER.shutdown();
-    G_PAC_INFO()->set_cmd(
-        "CMD", 0, static_cast<double>( PAC_info::COMMANDS::RESET_PARAMS ) );
+    G_PAC_INFO()->set_cmd( "CMD", 0,
+        static_cast<double>( PAC_info::COMMANDS::RESET_PARAMS ) );
     EXPECT_EQ( 1, G_PAC_INFO()->par[ PAC_info::P_IS_OPC_UA_SERVER_ACTIVE ] );
     EXPECT_TRUE( G_OPCUA_SERVER.get_server() );
     G_OPCUA_SERVER.shutdown();
@@ -168,9 +167,10 @@ TEST( PAC_info, set_cmd )
     const int ZERO_COUNT = 0;
 
     G_IO_MANAGER()->init( 1 );
-    G_IO_MANAGER()->add_node( 0, io_manager::io_node::PHOENIX_BK_ETH, 1,
-        "127.0.0.1", "Axxx", ZERO_COUNT, ZERO_COUNT, ZERO_COUNT, ZERO_SIZE,
-        ZERO_COUNT, ZERO_SIZE );
+    G_IO_MANAGER()->add_node( 0,
+        io_manager::io_node::PHOENIX_BK_ETH, 1, "127.0.0.1",
+        "Axxx", ZERO_COUNT, ZERO_COUNT,
+        ZERO_COUNT, ZERO_SIZE, ZERO_COUNT, ZERO_SIZE );
 
     tcp_communicator::init_instance( "Тест", "Test" );
     // Есть 0-й узел.
@@ -227,10 +227,11 @@ TEST( PAC_info, force_save_params_failure_logged )
 
     auto output = testing::internal::GetCapturedStdout();
 
-    const std::string marker = "failed: cannot create temporary file";
+    const std::string marker =
+        "failed: cannot create temporary file";
     size_t count = 0;
-    for ( auto pos = output.find( marker ); pos != std::string::npos;
-        pos = output.find( marker, pos + 1 ) )
+    for ( auto pos = output.find( marker );
+        pos != std::string::npos; pos = output.find( marker, pos + 1 ) )
         {
         count++;
         }
@@ -243,12 +244,12 @@ TEST( PAC_info, force_save_params_failure_logged )
     char buff[ MAX_SIZE ] = { 0 };
     G_PAC_INFO()->save_device( buff );
     EXPECT_NE( nullptr, std::strstr( buff, "\tCMD=1,\n" ) );
-    EXPECT_NE( nullptr, std::strstr( buff, "Force saving parameters" ) );
+    EXPECT_NE( nullptr, std::strstr( buff,
+        "Force saving parameters" ) );
 
     // Успешное сохранение очищает код и текст ответа команды.
-    EXPECT_EQ(
-        0, G_PAC_INFO()->set_cmd( "CMD", 0,
-               static_cast<double>( PAC_info::COMMANDS::FORCE_SAVE_PARAMS ) ) );
+    EXPECT_EQ( 0, G_PAC_INFO()->set_cmd( "CMD", 0,
+        static_cast<double>( PAC_info::COMMANDS::FORCE_SAVE_PARAMS ) ) );
 
     buff[ 0 ] = 0;
     G_PAC_INFO()->save_device( buff );
@@ -275,8 +276,8 @@ TEST( PAC_info, save_device )
     {
     io_manager::get_instance()->init( 1 );
     io_manager::get_instance()->add_node( 0,
-        io_manager::io_node::TYPES::PHOENIX_BK_ETH, 100, "127.0.0.1", "A100", 0,
-        0, 0, 0, 0, 0 );
+        io_manager::io_node::TYPES::PHOENIX_BK_ETH, 100, "127.0.0.1", "A100",
+        0, 0, 0, 0, 0, 0 );
 
     params_manager::get_instance()->reset_params_counters();
 
@@ -298,8 +299,8 @@ TEST( PAC_info, save_device )
     G_PAC_INFO()->emulation_on();
     G_PAC_INFO()->reset_commun_errors();
     G_PAC_INFO()->reset_params();
-    G_PAC_INFO()->set_cmd(
-        "CMD", 0, static_cast<double>( PAC_info::COMMANDS::CLEAR_RESULT_CMD ) );
+    G_PAC_INFO()->set_cmd( "CMD", 0,
+        static_cast<double>( PAC_info::COMMANDS::CLEAR_RESULT_CMD ) );
     G_PAC_INFO()->set_cycle_time( 100 );
     G_PAC_INFO()->reset_uptime();
     DeltaMilliSecSubHooker::set_millisec( 0 );
@@ -314,8 +315,12 @@ TEST( PAC_info, save_device )
         params_manager::get_instance()->get_params_save_counter() );
 
     const auto MAX_SIZE = 1000;
+    const std::string version_line {
+        std::string( "\tVERSION=\"" ) + build_info::GetBuildID()
+        + "\",\n" };
+
     const auto REF_STR =
-        "t.SYSTEM = \n"
+        std::string( "t.SYSTEM = \n"
         "\t{\n"
         "\tRESET_BY=1,\n"
         "\tUP_DAYS=0,\n"
@@ -335,10 +340,9 @@ TEST( PAC_info, save_device )
         "\tP_RESTRICTIONS_MANUAL_TIME=120000,\n"
         "\tP_AUTO_PAUSE_OPER_ON_DEV_ERR=0,\n"
         "\tCMD=0,\n"
-        "\tCMD_ANSWER=\"\",\n"
-        "\tVERSION=\"" PRODUCT_VERSION_FULL_STR
-        "\",\n"
-        "\tNODEENABLED = \n"
+        "\tCMD_ANSWER=\"\",\n" )
+        + version_line
+        + "\tNODEENABLED = \n"
         "\t{\n"
         "\t1, \n"
         "\t},\n"
@@ -352,12 +356,8 @@ TEST( PAC_info, save_device )
         "\tNODES_COMM_ERROR=0,\n"
         "\tWATCHDOG_ERROR=0,\n"
         "\tCOMMUN_ERROR=0,\n"
-        "\tPARAMS_CHANGE_COUNTER=" +
-        params_change_c +
-        ",\n"
-        "\tPARAMS_SAVE_COUNTER=" +
-        params_save_c +
-        ",\n"
+        "\tPARAMS_CHANGE_COUNTER=" + params_change_c + ",\n"
+        "\tPARAMS_SAVE_COUNTER=" + params_save_c + ",\n"
         "\t}\n";
     char buff[ MAX_SIZE ] = { 0 };
 
@@ -366,50 +366,45 @@ TEST( PAC_info, save_device )
     EXPECT_EQ( REF_STR, buff );
 
     const auto REF_STR_1s =
-        "t.SYSTEM = \n"
-        "\t{\n"
-        "\tRESET_BY=1,\n"
-        "\tUP_DAYS=0,\n"
-        "\tUP_HOURS=0,\n"
-        "\tUP_MINS=0,\n"
-        "\tUP_SECS=1,\n"
-        "\tUP_TIME=\"0 дн. 00:00:01\",\n"
-        "\tCYCLE_TIME=100,\n"
-        "\tWASH_VALVE_SEAT_PERIOD=180,\n"
-        "\tWASH_VALVE_UPPER_SEAT_TIME=2000,\n"
-        "\tWASH_VALVE_LOWER_SEAT_TIME=1000,\n"
-        "\tP_V_OFF_DELAY_TIME=1000,\n"
-        "\tP_V_BOTTOM_ON_DELAY_TIME=1200,\n"
-        "\tP_WAGO_TCP_NODE_WARN_ANSWER_AVG_TIME=50,\n"
-        "\tP_MAIN_CYCLE_WARN_ANSWER_AVG_TIME=300,\n"
-        "\tP_RESTRICTIONS_MODE=0,\n"
-        "\tP_RESTRICTIONS_MANUAL_TIME=120000,\n"
-        "\tP_AUTO_PAUSE_OPER_ON_DEV_ERR=0,\n"
-        "\tCMD=0,\n"
-        "\tCMD_ANSWER=\"\",\n"
-        "\tVERSION=\"" PRODUCT_VERSION_FULL_STR
-        "\",\n"
-        "\tNODEENABLED = \n"
-        "\t{\n"
-        "\t1, \n"
-        "\t},\n"
-        "\tNODEST = \n"
-        "\t{\n"
-        "\t0, \n"
-        "\t},\n"
-        "\tP_IS_OPC_UA_SERVER_ACTIVE=1,\n"
-        "\tP_IS_OPC_UA_SERVER_CONTROL=0,\n"
-        "\tP_BK_ANSWER_MAX_WAIT_TIME=6000,\n"
-        "\tNODES_COMM_ERROR=0,\n"
-        "\tWATCHDOG_ERROR=0,\n"
-        "\tCOMMUN_ERROR=0,\n"
-        "\tPARAMS_CHANGE_COUNTER=" +
-        params_change_c +
-        ",\n"
-        "\tPARAMS_SAVE_COUNTER=" +
-        params_save_c +
-        ",\n"
-        "\t}\n";
+        std::string( "t.SYSTEM = \n"
+            "\t{\n"
+            "\tRESET_BY=1,\n"
+            "\tUP_DAYS=0,\n"
+            "\tUP_HOURS=0,\n"
+            "\tUP_MINS=0,\n"
+            "\tUP_SECS=1,\n"
+            "\tUP_TIME=\"0 дн. 00:00:01\",\n"
+            "\tCYCLE_TIME=100,\n"
+            "\tWASH_VALVE_SEAT_PERIOD=180,\n"
+            "\tWASH_VALVE_UPPER_SEAT_TIME=2000,\n"
+            "\tWASH_VALVE_LOWER_SEAT_TIME=1000,\n"
+            "\tP_V_OFF_DELAY_TIME=1000,\n"
+            "\tP_V_BOTTOM_ON_DELAY_TIME=1200,\n"
+            "\tP_WAGO_TCP_NODE_WARN_ANSWER_AVG_TIME=50,\n"
+            "\tP_MAIN_CYCLE_WARN_ANSWER_AVG_TIME=300,\n"
+            "\tP_RESTRICTIONS_MODE=0,\n"
+            "\tP_RESTRICTIONS_MANUAL_TIME=120000,\n"
+            "\tP_AUTO_PAUSE_OPER_ON_DEV_ERR=0,\n"
+            "\tCMD=0,\n"
+            "\tCMD_ANSWER=\"\",\n" )
+            + version_line
+            + "\tNODEENABLED = \n"
+            "\t{\n"
+            "\t1, \n"
+            "\t},\n"
+            "\tNODEST = \n"
+            "\t{\n"
+            "\t0, \n"
+            "\t},\n"
+            "\tP_IS_OPC_UA_SERVER_ACTIVE=1,\n"
+            "\tP_IS_OPC_UA_SERVER_CONTROL=0,\n"
+            "\tP_BK_ANSWER_MAX_WAIT_TIME=6000,\n"
+            "\tNODES_COMM_ERROR=0,\n"
+            "\tWATCHDOG_ERROR=0,\n"
+            "\tCOMMUN_ERROR=0,\n"
+            "\tPARAMS_CHANGE_COUNTER=" + params_change_c + ",\n"
+            "\tPARAMS_SAVE_COUNTER=" + params_save_c + ",\n"
+            "\t}\n";
     DeltaMilliSecSubHooker::set_millisec( 1010 );
     G_PAC_INFO()->eval();
     G_PAC_INFO()->save_device( buff );
@@ -445,10 +440,12 @@ TEST_F( PAC_info_io_test, nodes_comm_error )
 
     // Setup: create nodes in OK state.
     mngr.init( 2 );
-    mngr.add_node( 0, io_manager::io_node::PHOENIX_BK_ETH, 1, "127.0.0.1",
+    mngr.add_node( 0,
+        io_manager::io_node::PHOENIX_BK_ETH, 1, "127.0.0.1",
         "A100", 0, 0, 0, 0, 0, 0 );
-    mngr.add_node( 1, io_manager::io_node::WAGO_750_XXX_ETHERNET, 2,
-        "127.0.0.1", "A200", 0, 0, 0, 0, 0, 0 );
+    mngr.add_node( 1,
+        io_manager::io_node::WAGO_750_XXX_ETHERNET, 2, "127.0.0.1",
+        "A200", 0, 0, 0, 0, 0, 0 );
 
     auto node0 = mngr.get_node( 0 );
     node0->is_active = true;
@@ -480,7 +477,8 @@ TEST_F( PAC_info_io_test, nodes_comm_error_pp_mode )
 
     // Setup: create Phoenix node in PP mode (warning state).
     mngr.init( 1 );
-    mngr.add_node( 0, io_manager::io_node::PHOENIX_BK_ETH, 1, "127.0.0.1",
+    mngr.add_node( 0,
+        io_manager::io_node::PHOENIX_BK_ETH, 1, "127.0.0.1",
         "A100", 0, 0, 0, 0, 0, 0 );
 
     auto node = mngr.get_node( 0 );
@@ -548,7 +546,8 @@ TEST_F( PAC_info_io_test, combined_errors_both )
 
     // Setup: create node error and watchdog error.
     mngr.init( 1 );
-    mngr.add_node( 0, io_manager::io_node::PHOENIX_BK_ETH, 1, "127.0.0.1",
+    mngr.add_node( 0,
+        io_manager::io_node::PHOENIX_BK_ETH, 1, "127.0.0.1",
         "A100", 0, 0, 0, 0, 0, 0 );
 
     auto node = mngr.get_node( 0 );

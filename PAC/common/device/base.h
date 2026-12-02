@@ -158,6 +158,22 @@ class device : public i_DO_AO_device, public par_device, public i_simple_error
         /// @brief Расчет состояния на основе текущих данных от I/O.
         virtual void evaluate_io();
 
+        /// @brief Фильтр дребезга P_DT дискретного состояния.
+        ///
+        /// Новое состояние публикуется после того, как
+        /// продержалось дольше dt_msec. При dt_msec = 0
+        /// фильтр отключен: публикуется сырое состояние.
+        ///
+        /// @param published - состояние, видимое потребителям.
+        /// @param raw - сырое состояние текущего цикла.
+        /// @param dt_msec - порог фильтра, мсек.
+        /// @param change_ts [in,out] - время, с которого
+        /// сырое состояние отличается от публикуемого.
+        ///
+        /// @return - состояние, публикуемое в этом цикле.
+        static int debounce_state( int published, int raw,
+            u_int_4 dt_msec, uint32_t& change_ts );
+
         /// @brief Отладочная печать объекта в консоль.
         const char* get_name_in_Lua() const override;
 

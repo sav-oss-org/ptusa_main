@@ -1,4 +1,5 @@
 #include "lua_manager_tests.h"
+#include "log.h"
 
 using namespace ::testing;
 
@@ -754,6 +755,36 @@ TEST( lua_manager, error_trace )
                       "t", "no_exist2", "error_trace" ) );
     EXPECT_NE( 0, G_LUA_MANAGER->void_exec_lua_method(
                       "t", "no_exist3", "error_trace" ) );
+    G_LUA_MANAGER->free_Lua();
+    lua_manager::reset_lua_error_count();
+    }
+// Длинное сообщение об ошибке не помещается в буфер журнала G_LOG->msg,
+// и snprintf усекает его. Проверяем границы записанной строки: усечение
+// оставляет ровно C_BUFF_SIZE - 1 символов с нуль-терминатором.
+TEST( lua_manager, error_trace_truncated_message )
+    {
+    auto L = lua_open();
+    // lua_open() не открывает библиотеки, а нужен error().
+    luaL_openlibs( L );
+    G_LUA_MANAGER->set_Lua( L );
+    lua_manager::no_print_stack_traceback();
+
+    const std::string long_message( i_log::C_BUFF_SIZE, 'x' );
+    // Уровень 0 у error() - позиция вызова не добавляется, поэтому в
+    // журнал попадает ровно long_message.
+    const std::string chunk =
+        "f = function() error( \"" + long_message + "\", 0 ) end";
+    EXPECT_EQ( 0, luaL_dostring( L, chunk.c_str() ) );
+
+    EXPECT_NE( 0, G_LUA_MANAGER->void_exec_lua_method( "", "f",
+        "error_trace_truncated_message" ) );
+
+    EXPECT_EQ( static_cast< size_t >( i_log::C_BUFF_SIZE - 1 ),
+        strlen( G_LOG->msg ) );
+    EXPECT_EQ( 0, strncmp( G_LOG->msg, "Lua error: ", 11 ) );
+    EXPECT_EQ( 'x', G_LOG->msg[ i_log::C_BUFF_SIZE - 2 ] );
+    EXPECT_EQ( long_message, G_LUA_MANAGER->get_last_lua_error() );
+
     G_LUA_MANAGER->free_Lua();
     lua_manager::reset_lua_error_count();
     }

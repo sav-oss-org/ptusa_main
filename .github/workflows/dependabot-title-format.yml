@@ -1,17 +1,50 @@
-# Dependabot cannot put code spans into pull request titles, so
-# this workflow rewrites them into the house style: titles like
-# Bump some/dep from 1.2.3 to 1.2.4 become wrapped in backticks,
-# including the optional "in <path>" and "in the <group> group"
-# suffixes (issue #1608). It runs on pull_request_target because
-# dependabot-originated pull_request runs get a read-only token;
-# no pull request code is checked out or executed, and the gate
-# is exactly dependabot pull requests. A retitled pull request
-# only fires pull_request.edited, which no build gate listens to.
+# Dependabot cannot keep the house code-span style in pull request
+# titles for gitsubmodule updates, and it regenerates the title on
+# every push. This workflow rewrites titles like:
+#
+#   build(deps): Bump deps/open62541/open62541 from `d1173cc` to `a9d7e2f`
+#
+# into:
+#
+#   build(deps): Bump `open62541` from `d1173cc` to `a9d7e2f`
+#
+# Dependency paths collapse to the leaf name (the `deps/...`
+# submodule path and the `org/action` reference alike), the
+# internal `in the <group> group` suffix is dropped, and every
+# dependency token is wrapped in backticks. A named title always
+# describes one update (bulk grouped titles do not match), and
+# the `in <path>` suffix of pip manifest files stays. Only an
+# optional leading conventional `type(scope): ` prefix is
+# accepted, so unrelated titles that merely mention `Bump ` stay
+# untouched. An existing backtick does not skip the rewrite;
+# convergence relies on the
+# formatted title equaling the current one (issue #1608, the gaps
+# found in #1664, leaf names following the manual retitle in
+# #1663).
+#
+# It runs on pull_request_target because dependabot-originated
+# pull_request runs get a read-only token; no pull request code is
+# checked out or executed, and the gate is exactly dependabot pull
+# requests. `synchronize` re-applies the format after each dependabot
+# push, which also covers dependabot's own title regeneration
+# because every dependabot title change ships with a push. There is
+# no `edited` trigger on purpose: human title edits stay untouched
+# because no edit event is processed, and gating on the sender
+# context is exactly the actor-based trust that Sonar rule
+# githubactions:S8232 forbids. `workflow_dispatch` reformats one
+# pull request that was opened before the first run of the
+# workflow.
 name: Dependabot title format
 
 on:
   pull_request_target:
-    types: [opened, reopened]
+    types: [opened, reopened, synchronize]
+  workflow_dispatch:
+    inputs:
+      pull_number:
+        description: Open dependabot pull request to reformat
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -20,6 +53,7 @@ permissions:
 jobs:
   format-title:
     if: >-
+      github.event_name == 'workflow_dispatch' ||
       github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
@@ -29,37 +63,53 @@ jobs:
           script: |
             const bt = String.fromCharCode(96);
             const q = (s) => bt + s + bt;
-            const title = context.payload.pull_request.title;
-            if (title.includes(bt)) {
-              core.info('Title already carries code spans; kept.');
+            const bare = (s) => s.replaceAll(bt, '');
+            let pr = context.payload.pull_request;
+            if (context.eventName === 'workflow_dispatch') {
+              const num = Number(core.getInput('pull_number'));
+              const res = await github.rest.pulls.get({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                pull_number: num
+              });
+              pr = res.data;
+              if (pr.user.login !== 'dependabot[bot]') {
+                core.warning('PR #' + num +
+                             ' is not a dependabot pull request; kept.');
+                return;
+              }
+            }
+            const title = pr.title;
+            const m = title.match(
+              /^((?:[A-Za-z][A-Za-z0-9_]*(?:\([^)]*\))?: )?)Bump (\S+) from `?([^`\s]+)`? to `?([^`\s]+)`?(?: in (\S+))?(?: in the (.+) group)?$/
+            );
+            if (!m) {
+              core.info('Title does not match the Bump form; kept.');
             } else {
-              const m = title.match(
-                /^Bump (\S+) from (\S+) to (\S+)(?: in (\S+))?(?: in the (.+) group)?$/
-              );
-              if (!m) {
-                core.info('Title does not match the Bump form; kept.');
+              let dep = bare(m[2]);
+              if (dep.includes('/')) {
+                dep = dep.slice(dep.lastIndexOf('/') + 1);
+              }
+              let next = m[1] + ['Bump', q(dep), 'from',
+                                 q(bare(m[3])), 'to',
+                                 q(bare(m[4]))].join(' ');
+              if (m[5]) {
+                next += ' in ' + q(bare(m[5]));
+              }
+              //m[6] carries the group name and stays out of the
+              //title on purpose (see the header note).
+              if (next.length > 256) {
+                core.warning('Formatted title exceeds 256 ' +
+                             'characters; skipped.');
+              } else if (next === title) {
+                core.info('Title already formatted; kept.');
               } else {
-                let next = ['Bump', q(m[1]), 'from', q(m[2]),
-                            'to', q(m[3])].join(' ');
-                if (m[4]) {
-                  next += ' in ' + q(m[4]);
-                }
-                if (m[5]) {
-                  next += ' in the ' + q(m[5]) + ' group';
-                }
-                if (next.length > 256) {
-                  core.warning('Formatted title exceeds 256 ' +
-                               'characters; skipped.');
-                } else if (next === title) {
-                  core.info('Title already formatted; kept.');
-                } else {
-                  await github.rest.pulls.update({
-                    owner: context.repo.owner,
-                    repo: context.repo.repo,
-                    pull_number: context.payload.pull_request.number,
-                    title: next
-                  });
-                  core.info('Title rewritten to: ' + next);
-                }
+                await github.rest.pulls.update({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  pull_number: pr.number,
+                  title: next
+                });
+                core.info('Title rewritten to: ' + next);
               }
             }
