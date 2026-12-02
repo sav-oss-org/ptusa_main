@@ -118,6 +118,50 @@ const char* const OPC_ERR_EMPTY_USER =
 #endif
     ;
 
+const char* const OPC_ERR_PASS_BOTH =
+#ifndef WIN_OS
+    "\x1B[31m"
+#endif
+    "ERROR  (3) -> OPC UA server options '--opc_pass' and "
+    "'--opc_pass_file' must not be used together.\n"
+#ifndef WIN_OS
+    "\x1B[0m"
+#endif
+    ;
+
+const char* const OPC_ERR_FILE_NO_USER =
+#ifndef WIN_OS
+    "\x1B[31m"
+#endif
+    "ERROR  (3) -> OPC UA server option '--opc_pass_file' requires "
+    "'--opc_user'.\n"
+#ifndef WIN_OS
+    "\x1B[0m"
+#endif
+    ;
+
+// Сообщение о файле пароля содержит имя файла, поэтому оно разбито на
+// начало и конец.
+const char* const OPC_ERR_PASS_FILE_A =
+#ifndef WIN_OS
+    "\x1B[31m"
+#endif
+    "ERROR  (3) -> OPC UA server password file '";
+
+const char* const OPC_ERR_PASS_FILE_NOT_READABLE =
+    "' is not readable.\n"
+#ifndef WIN_OS
+    "\x1B[0m"
+#endif
+    ;
+
+const char* const OPC_ERR_PASS_FILE_EMPTY =
+    "' is empty.\n"
+#ifndef WIN_OS
+    "\x1B[0m"
+#endif
+    ;
+
 const char* const BUS_COUPLERS_ENABLED =
 #ifndef WIN_OS
     "\x1B[33m"
@@ -240,40 +284,42 @@ TEST( project_manager, proc_main_params )
 Usage:
   ptusa_main.exe [OPTION...] <script>
 
-  -v, --version          Print version info
-  -d, --debug            Enable debugging
-      --no_io            No communicate with I\O nodes (default: true)
-      --read_only_io     Read only from I\O nodes (default: true)
-  -p, --port arg         Param port (default: 10000)
-  -h, --help             Print help info
-  -r, --rcrc             Reset params
-      --opc arg          OPC UA server behavior (off, r, rw)
-      --opc_user arg     OPC UA server user name, no endpoint encryption
-      --opc_pass arg     OPC UA server password, no endpoint encryption
-      --sys_path arg     Sys path (default: ./sys)
-      --path arg         Path (default: .)
-      --extra_paths arg  Extra paths (default: ./dairy-sys)
-      --sleep_time arg   Sleep time, ms (default: 2)
+  -v, --version            Print version info
+  -d, --debug              Enable debugging
+      --no_io              No communicate with I\O nodes (default: true)
+      --read_only_io       Read only from I\O nodes (default: true)
+  -p, --port arg           Param port (default: 10000)
+  -h, --help               Print help info
+  -r, --rcrc               Reset params
+      --opc arg            OPC UA server behavior (off, r, rw)
+      --opc_user arg       OPC UA server user name, no endpoint encryption
+      --opc_pass arg       OPC UA server password, no endpoint encryption
+      --opc_pass_file arg  OPC UA password file, not shown in process list
+      --sys_path arg       Sys path (default: ./sys)
+      --path arg           Path (default: .)
+      --extra_paths arg    Extra paths (default: ./dairy-sys)
+      --sleep_time arg     Sleep time, ms (default: 2)
 )";
 #else
         R"(Main control program
 Usage:
   ptusa_main.exe [OPTION...] <script>
 
-  -v, --version          Print version info
-  -d, --debug            Enable debugging
-      --no_io            No communicate with I\O nodes
-      --read_only_io     Read only from I\O nodes
-  -p, --port arg         Param port (default: 10000)
-  -h, --help             Print help info
-  -r, --rcrc             Reset params
-      --opc arg          OPC UA server behavior (off, r, rw)
-      --opc_user arg     OPC UA server user name, no endpoint encryption
-      --opc_pass arg     OPC UA server password, no endpoint encryption
-      --sys_path arg     Sys path (default: ./sys)
-      --path arg         Path (default: .)
-      --extra_paths arg  Extra paths (default: ./dairy-sys)
-      --sleep_time arg   Sleep time, ms (default: 2)
+  -v, --version            Print version info
+  -d, --debug              Enable debugging
+      --no_io              No communicate with I\O nodes
+      --read_only_io       Read only from I\O nodes
+  -p, --port arg           Param port (default: 10000)
+  -h, --help               Print help info
+  -r, --rcrc               Reset params
+      --opc arg            OPC UA server behavior (off, r, rw)
+      --opc_user arg       OPC UA server user name, no endpoint encryption
+      --opc_pass arg       OPC UA server password, no endpoint encryption
+      --opc_pass_file arg  OPC UA password file, not shown in process list
+      --sys_path arg       Sys path (default: ./sys)
+      --path arg           Path (default: .)
+      --extra_paths arg    Extra paths (default: ./dairy-sys)
+      --sleep_time arg     Sleep time, ms (default: 2)
 )";
 #endif // defined WIN_OS
 
@@ -542,6 +588,123 @@ Usage:
     debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
     debug += tmp.str() + BUS_COUPLERS_ENABLED;
     EXPECT_EQ( output, debug );
+
+    // Пароль нельзя задать одновременно параметрами --opc_pass и
+    // --opc_pass_file.
+    std::array<const char*, 5> argv_pass_both{ "ptusa_main.exe", "main.plua",
+        "--opc_user=tester", "--opc_pass=secret", "--opc_pass_file=f.txt" };
+    testing::internal::CaptureStdout();
+    res = G_PROJECT_MANAGER->proc_main_params( argv_pass_both.size(),
+        argv_pass_both.data() );
+    output = testing::internal::GetCapturedStdout();
+    ASSERT_EQ( 1, res );
+
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
+    debug += tmp.str() + OPC_ERR_PASS_BOTH;
+    EXPECT_EQ( output, debug );
+
+    // --opc_pass_file без --opc_user - ошибка.
+    std::array<const char*, 3> argv_file_no_user{ "ptusa_main.exe",
+        "main.plua", "--opc_pass_file=secret.txt" };
+    testing::internal::CaptureStdout();
+    res = G_PROJECT_MANAGER->proc_main_params( argv_file_no_user.size(),
+        argv_file_no_user.data() );
+    output = testing::internal::GetCapturedStdout();
+    ASSERT_EQ( 1, res );
+
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
+    debug += tmp.str() + OPC_ERR_FILE_NO_USER;
+    EXPECT_EQ( output, debug );
+
+    // Файлы с паролем: с одной строкой, пустой и с переводом строки
+    // Windows.
+    const std::string pass_file = "opc_pass_file.txt";
+    const std::string pass_file_empty = "opc_pass_file_empty.txt";
+    const std::string pass_file_crlf = "opc_pass_file_crlf.txt";
+    const std::string pass_file_missing = "opc_pass_file_missing.txt";
+    {
+    std::ofstream file( pass_file );
+    file << "secret" << std::endl;
+    }
+    {
+    std::ofstream file( pass_file_empty );
+    }
+    {
+    std::ofstream file( pass_file_crlf, std::ios::binary );
+    file << "secret" << char( 13 ) << char( 10 );
+    }
+    std::remove( pass_file_missing.c_str() );
+
+    const std::string user_arg = "--opc_user=tester";
+
+    // Файл с паролем отсутствует - ошибка, сервер не запускается.
+    const std::string missing_arg = "--opc_pass_file=" + pass_file_missing;
+    std::array<const char*, 4> argv_missing_file{ "ptusa_main.exe",
+        "main.plua", user_arg.c_str(), missing_arg.c_str() };
+    testing::internal::CaptureStdout();
+    res = G_PROJECT_MANAGER->proc_main_params( argv_missing_file.size(),
+        argv_missing_file.data() );
+    output = testing::internal::GetCapturedStdout();
+    ASSERT_EQ( 1, res );
+
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
+    debug += tmp.str() + OPC_ERR_PASS_FILE_A + pass_file_missing
+        + OPC_ERR_PASS_FILE_NOT_READABLE;
+    EXPECT_EQ( output, debug );
+
+    // Пустой файл с паролем - ошибка.
+    const std::string empty_arg = "--opc_pass_file=" + pass_file_empty;
+    std::array<const char*, 4> argv_empty_file{ "ptusa_main.exe",
+        "main.plua", user_arg.c_str(), empty_arg.c_str() };
+    testing::internal::CaptureStdout();
+    res = G_PROJECT_MANAGER->proc_main_params( argv_empty_file.size(),
+        argv_empty_file.data() );
+    output = testing::internal::GetCapturedStdout();
+    ASSERT_EQ( 1, res );
+
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
+    debug += tmp.str() + OPC_ERR_PASS_FILE_A + pass_file_empty
+        + OPC_ERR_PASS_FILE_EMPTY;
+    EXPECT_EQ( output, debug );
+    std::remove( pass_file_empty.c_str() );
+
+    // Пароль читается из первой строки файла.
+    const std::string pass_arg = "--opc_pass_file=" + pass_file;
+    std::array<const char*, 4> argv_pass_file{ "ptusa_main.exe",
+        "main.plua", user_arg.c_str(), pass_arg.c_str() };
+    testing::internal::CaptureStdout();
+    res = G_PROJECT_MANAGER->proc_main_params( argv_pass_file.size(),
+        argv_pass_file.data() );
+    output = testing::internal::GetCapturedStdout();
+    ASSERT_EQ( 0, res );
+
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
+    debug += tmp.str() + OPC_AUTH;
+    debug += tmp.str() +
+#ifdef WIN_OS
+        BUS_COUPLERS_DISABLED;
+#else
+        BUS_COUPLERS_ENABLED;
+#endif // WIN_OS
+    EXPECT_EQ( output, debug );
+
+    EXPECT_EQ( "tester", G_OPCUA_SERVER.get_user() );
+    EXPECT_EQ( "secret", G_OPCUA_SERVER.get_password() );
+    std::remove( pass_file.c_str() );
+
+    // Перевод строки Windows не входит в пароль.
+    const std::string crlf_arg = "--opc_pass_file=" + pass_file_crlf;
+    std::array<const char*, 4> argv_crlf_file{ "ptusa_main.exe",
+        "main.plua", user_arg.c_str(), crlf_arg.c_str() };
+    testing::internal::CaptureStdout();
+    res = G_PROJECT_MANAGER->proc_main_params( argv_crlf_file.size(),
+        argv_crlf_file.data() );
+    output = testing::internal::GetCapturedStdout();
+    ASSERT_EQ( 0, res );
+
+    EXPECT_EQ( "tester", G_OPCUA_SERVER.get_user() );
+    EXPECT_EQ( "secret", G_OPCUA_SERVER.get_password() );
+    std::remove( pass_file_crlf.c_str() );
 
     std::array<const char*, 14> argv_path{ "ptusa_main.exe", "--port", "20000",
         "--sys_path", "./sys/", "--path", "./", "--extra_paths", "./dairy_sys/",
