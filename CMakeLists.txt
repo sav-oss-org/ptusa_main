@@ -616,7 +616,7 @@ if(UNIX)
             "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
             -P "${CMAKE_SOURCE_DIR}/tools/package-acf-app.cmake")
     set_tests_properties(acf_package_dry_run PROPERTIES
-        PASS_REGULAR_EXPRESSION "Проверка пакета пройдена:")
+        PASS_REGULAR_EXPRESSION "ACF_CHECK_OK")
 
     add_test(NAME acf_package_bad_version
         COMMAND ${CMAKE_COMMAND} -E env
@@ -636,7 +636,7 @@ if(UNIX)
             "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
             -P "${CMAKE_SOURCE_DIR}/tools/package-acf-app.cmake")
     set_tests_properties(acf_package_bad_version PROPERTIES
-        PASS_REGULAR_EXPRESSION "должен быть <= 255")
+        PASS_REGULAR_EXPRESSION "<= 255")
 
     add_test(NAME acf_package_bad_identifier
         COMMAND ${CMAKE_COMMAND} -E env
@@ -656,7 +656,7 @@ if(UNIX)
             "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
             -P "${CMAKE_SOURCE_DIR}/tools/package-acf-app.cmake")
     set_tests_properties(acf_package_bad_identifier PROPERTIES
-        PASS_REGULAR_EXPRESSION "ровно из 14 цифр")
+        PASS_REGULAR_EXPRESSION "ACF_CHECK_FAIL_IDENTIFIER")
 
     add_test(NAME acf_package_secret_exec
         COMMAND ${CMAKE_COMMAND} -E env
@@ -676,7 +676,7 @@ if(UNIX)
             "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
             -P "${CMAKE_SOURCE_DIR}/tools/package-acf-app.cmake")
     set_tests_properties(acf_package_secret_exec PROPERTIES
-        PASS_REGULAR_EXPRESSION "найден секрет")
+        PASS_REGULAR_EXPRESSION "ACF_CHECK_FAIL_SECRET")
 endif()
 
 # Общие пути в Lua package.path

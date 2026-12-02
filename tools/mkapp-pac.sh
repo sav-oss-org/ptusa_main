@@ -223,6 +223,7 @@ check_package() {
     esac
     if [ "$chk_id_ok" != 1 ]; then
         echo 'Идентификатор должен состоять ровно из 14 цифр.' >&2
+        echo 'ACF_CHECK_FAIL_IDENTIFIER' >&2
         return 1
     fi
     echo '   ok: идентификатор из 14 цифр.'
@@ -344,10 +345,12 @@ check_package() {
     case $chk_text in
         *password*|*id_rsa*|*.ppk*|*'private key'*)
             echo 'В квадлете или манифесте найден секрет.' >&2
+            echo 'ACF_CHECK_FAIL_SECRET' >&2
             return 1
             ;;
     esac
     echo '   ok: секретов в квадлете и манифесте нет.'
+    echo 'ACF_CHECK_OK'
     return 0
 }
 
@@ -620,6 +623,8 @@ write_manifest '@IMAGE_ID@'
 check_package || exit 1
 
 echo '1. Копирую программу и библиотеки на контроллер'
+# Остатки прошлой сборки удаляются до копирования файлов.
+$SSH "rm -rf /tmp/${NAME}-img /tmp/${NAME}-img.tar /tmp/${NAME}-app /tmp/${NAME}-meta /tmp/${NAME}-pack.sh /tmp/$NAME /tmp/$NAME.app"
 $SSH "mkdir -p /tmp/${NAME}-meta"
 $SCP "$BINARY" "$HOST:/tmp/$NAME"
 for remote_lib in ld-linux-aarch64.so.1 libc.so.6 libm.so.6 \
@@ -655,8 +660,21 @@ chmod 755 /tmp/${NAME}-img/lib/ld-linux-aarch64.so.1 \
     /tmp/${NAME}-img/usr/lib/ld-linux-aarch64.so.1
 printf 'nameserver 127.0.0.1\n' > /tmp/${NAME}-img/etc/resolv.conf
 tar -cf /tmp/${NAME}-img.tar -C /tmp/${NAME}-img .
-podman rmi -f ${NAME}:$VERSION localhost/${NAME}:$VERSION \
-    >/dev/null 2>&1 || true
+# Образы прошлых версий приложения удаляются, кроме занятых
+# контейнерами: установленное приложение не должно потерять образ.
+OLD_IMAGES=\$(podman images --filter reference="localhost/${NAME}" \
+    --format '{{.Id}}' 2>/dev/null || true)
+for OLD_IMAGE in \$OLD_IMAGES; do
+    OLD_USED=\$(podman ps -a --filter ancestor="\$OLD_IMAGE" \
+        --format '{{.Id}}' 2>/dev/null || true)
+    if [ -z "\$OLD_USED" ]; then
+        echo '   удаляю образ '\$OLD_IMAGE
+        podman rmi -f "\$OLD_IMAGE" >/dev/null 2>&1 || true
+    else
+        echo '   образ '\$OLD_IMAGE' занят контейнером, оставлен'
+    fi
+done
+podman image prune -f >/dev/null 2>&1 || true
 podman import --change 'ENTRYPOINT ["/$NAME"]' \
     /tmp/${NAME}-img.tar ${NAME}:$VERSION >/dev/null 2>&1
 podman tag ${NAME}:$VERSION localhost/${NAME}:$VERSION
@@ -698,6 +716,8 @@ PACK
 $SCP "$WORK/pack.sh" "$HOST:/tmp/${NAME}-pack.sh" >/dev/null
 $SSH "sh /tmp/${NAME}-pack.sh"
 $SCP "$HOST:/tmp/$NAME.app" "$OUT/$NAME-$VERSION.app"
+# После переноса пакета на сборочной машине остатков не остаётся.
+$SSH "rm -rf /tmp/${NAME}-img /tmp/${NAME}-img.tar /tmp/${NAME}-app /tmp/${NAME}-meta /tmp/${NAME}-pack.sh /tmp/$NAME /tmp/$NAME.app"
 
 echo '3. Готово: '"$OUT/$NAME-$VERSION.app"
 echo '   Установка: WBM → System → App management → Install.'

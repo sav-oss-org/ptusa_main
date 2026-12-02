@@ -155,6 +155,48 @@ cmake --build --preset build-windows-AXCF2000-2026-LTS-Release --target PtusaPLC
 `PTUSA_ACF_DEVICE_VERSION` (по умолчанию `26.0.4.13`); пакет
 раскладывается в `bin\install\AXCF2000EA_26.0.4.13\<конфигурация>\app`.
 
+## Сборка в Visual Studio
+
+Visual Studio работает как фронтенд CMake: генератор `MinGW Makefiles`
+и компилятор берутся из пресета, менять генератор на «Visual Studio»
+не нужно. Требуются компонент `C++ CMake tools for Windows`, PLCnext SDK
+и Git for Windows (команда `sh`).
+
+1. `File → Open → Folder`, выбрать каталог репозитория.
+2. В списке конфигураций выбрать `Windows AXCF2000EA 2026 LTS ACF
+   Debug`. Пустой список или конфигурация от прошлой сборки — команда
+   `Project → Delete Cache and Reconfigure`.
+3. `View → CMake Targets View` → цель `ptusa_main` → `Build`.
+4. `CMake Targets View` → цель `acf_package` → `Build` либо задача
+   `AXCF: упаковать .app (реально, на контроллере)` в окне
+   `Task Runner Explorer`.
+
+Проверка без контроллера: задача `AXCF: упаковать .app (сухой прогон)`
+или режим `check` (раздел [«Режимы упаковки»](#режимы-упаковки)).
+
+Цель `acf_package` обращается к контроллеру по SSH. Ключ создаётся
+один раз, команды выполняются в `cmd`:
+
+```cmd
+ssh-keygen -t ed25519 -f %USERPROFILE%\.ssh\axcf_ed25519 -N "" -C "ptusa@axcf"
+type %USERPROFILE%\.ssh\axcf_ed25519.pub | ssh admin@192.0.2.10 "mkdir -p ~/.ssh && chmod 700 ~/.ssh && cat >> ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys"
+ssh -i %USERPROFILE%\.ssh\axcf_ed25519 -o BatchMode=yes admin@192.0.2.10 date
+```
+
+Первая команда создаёт пару ключей в `%USERPROFILE%\.ssh` без парольной
+фразы: упаковка запускается из Visual Studio или CMake и не может
+запросить пароль. Вторая копирует публичный ключ на контроллер, пароль
+`admin` запрашивается один раз. Третья печатает дату контроллера, код
+возврата 0 подтверждает вход по ключу.
+
+Адрес, ключ и команды `ssh`/`scp` записываются в
+`tools\local-settings.cmake` (шаг 4 раздела
+[«Создание ключа SSH»](#создание-ключа-ssh)); файл не попадает в git.
+
+Результат упаковки: `bin\apps\ptusamain-<версия>.app` и копия
+в `bin\install\AXCF2000EA_26.0.4.13\<конфигурация>\app`. Установка —
+WBM → `System → App management` → `Install`.
+
 ## Адрес контроллера
 
 Адрес контроллера и ключ меняются перед каждым запуском цели
@@ -345,6 +387,23 @@ cmake --build bin\build\AXCF2000-Acf --target acf_package
 и бинарника. В режимах `check` и `remote` пакет не создаётся.
 В режиме `local` сухой прогон не поддерживается: для проверки
 без сборки нужен `IOL_MODE=check`.
+
+### Очистка
+
+Остатки прошлых сборок удаляются автоматически:
+
+- в режиме `remote` на контроллере удаляются `/tmp/<имя>-img`,
+  `/tmp/<имя>-img.tar`, `/tmp/<имя>-app`, `/tmp/<имя>-meta`,
+  `/tmp/<имя>-pack.sh`, `/tmp/<имя>` и `/tmp/<имя>.app` —
+  перед копированием файлов и после переноса пакета;
+- образы прошлых версий приложения удаляются в начале сборки
+  образа; образ, занятый контейнером, остаётся, висячие образы
+  убирает `podman image prune -f`.
+
+Пакеты в `bin/apps` и `bin/install` не удаляются: готовые
+артефакты остаются на месте. Установленное приложение удаляется
+в WBM (`App management → Uninstall`), том `podman` — командой
+`podman volume rm <имя>-data`, если данные не нужны.
 
 ## Версия и аргументы запуска
 
