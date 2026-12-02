@@ -171,8 +171,8 @@ class device : public i_DO_AO_device, public par_device, public i_simple_error
         /// сырое состояние отличается от публикуемого.
         ///
         /// @return - состояние, публикуемое в этом цикле.
-        static int debounce_state( int published, int raw,
-            u_int_4 dt_msec, uint32_t& change_ts );
+        static int debounce_state(
+            int published, int raw, u_int_4 dt_msec, uint32_t& change_ts );
 
         /// @brief Отладочная печать объекта в консоль.
         const char* get_name_in_Lua() const override;

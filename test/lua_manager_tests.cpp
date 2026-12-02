@@ -776,11 +776,11 @@ TEST( lua_manager, error_trace_truncated_message )
         "f = function() error( \"" + long_message + "\", 0 ) end";
     EXPECT_EQ( 0, luaL_dostring( L, chunk.c_str() ) );
 
-    EXPECT_NE( 0, G_LUA_MANAGER->void_exec_lua_method( "", "f",
-        "error_trace_truncated_message" ) );
+    EXPECT_NE( 0, G_LUA_MANAGER->void_exec_lua_method(
+                      "", "f", "error_trace_truncated_message" ) );
 
-    EXPECT_EQ( static_cast< size_t >( i_log::C_BUFF_SIZE - 1 ),
-        strlen( G_LOG->msg ) );
+    EXPECT_EQ(
+        static_cast< size_t >( i_log::C_BUFF_SIZE - 1 ), strlen( G_LOG->msg ) );
     EXPECT_EQ( 0, strncmp( G_LOG->msg, "Lua error: ", 11 ) );
     EXPECT_EQ( 'x', G_LOG->msg[ i_log::C_BUFF_SIZE - 2 ] );
     EXPECT_EQ( long_message, G_LUA_MANAGER->get_last_lua_error() );

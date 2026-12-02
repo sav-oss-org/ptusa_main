@@ -1867,8 +1867,8 @@ TEST( cipline_tech_object, recipe_reset_reloads_line_params )
     auto* rm = cip1.lineRecipes;
     const int curRec = rm->getCurrentRecipe();
     rm->ResetRecipeToDefaults( curRec );
-    ASSERT_EQ( 0, rm->setRecipeValue( curRec,
-        TRecipeManager::RV_WATCHDOG, 1.0f ) );
+    ASSERT_EQ(
+        0, rm->setRecipeValue( curRec, TRecipeManager::RV_WATCHDOG, 1.0f ) );
 
     // Загружаем рецепт с ненулевым
     // сторожевым таймером в параметры
@@ -1903,8 +1903,8 @@ TEST( cipline_tech_object, recipe_reset_idle_clears_line_params )
 
     auto* rm = cip1.lineRecipes;
     const int curRec = rm->getCurrentRecipe();
-    ASSERT_EQ( 0, rm->setRecipeValue( curRec,
-        TRecipeManager::RV_WATCHDOG, 1.0f ) );
+    ASSERT_EQ(
+        0, rm->setRecipeValue( curRec, TRecipeManager::RV_WATCHDOG, 1.0f ) );
 
     // Загружаем рецепт: сторожевой таймер
     // попадает в параметры линии.

@@ -314,8 +314,8 @@ void device::evaluate_io()
     //Do nothing by default.
     }
 //-----------------------------------------------------------------------------
-int device::debounce_state( int published, int raw, u_int_4 dt_msec,
-    uint32_t& change_ts )
+int device::debounce_state(
+    int published, int raw, u_int_4 dt_msec, uint32_t& change_ts )
     {
     if ( 0 == dt_msec )
         {

@@ -61,18 +61,18 @@ BENCHMARK_CAPTURE( write_devices_service, "with compression", true )
 namespace
     {
 
-/// @brief Sink that records nothing: the benchmark times the shared
-/// write_log() funnel (sanitize_msg() included) without the platform
-/// stdio and syslog latency, so runs stay comparable across the CI
-/// matrix. The console rendering itself stays out of the gate.
-class bench_log : public i_log
-    {
-    public:
-        void write_log_impl( PRIORITIES priority ) override
-            {
-            benchmark::DoNotOptimize( priority );
-            }
-    };
+    /// @brief Sink that records nothing: the benchmark times the shared
+    /// write_log() funnel (sanitize_msg() included) without the platform
+    /// stdio and syslog latency, so runs stay comparable across the CI
+    /// matrix. The console rendering itself stays out of the gate.
+    class bench_log : public i_log
+        {
+        public:
+            void write_log_impl( PRIORITIES priority ) override
+                {
+                benchmark::DoNotOptimize( priority );
+                }
+        };
 
     } // namespace
 
@@ -83,8 +83,8 @@ static void write_log_record( benchmark::State& state, bool injected )
     const int len = static_cast< int >( state.range( 0 ) );
     for ( int i = 0; i < len; ++i )
         {
-        log.msg[ i ] = ( injected && i % 10 == 0 ) ? '\\n'
-                                                   : char( 65 + i % 26 );
+        log.msg[ i ] =
+            ( injected && i % 10 == 0 ) ? '\\n' : char( 65 + i % 26 );
         }
     log.msg[ len ] = 0;
 
@@ -97,8 +97,14 @@ static void write_log_record( benchmark::State& state, bool injected )
 
 // Register the function as a benchmark
 BENCHMARK_CAPTURE( write_log_record, "clean", false )
-    ->Arg( 40 )->Arg( 200 )->Arg( 1000 )->Unit( benchmark::kNanosecond );
+    ->Arg( 40 )
+    ->Arg( 200 )
+    ->Arg( 1000 )
+    ->Unit( benchmark::kNanosecond );
 BENCHMARK_CAPTURE( write_log_record, "LF every 10th char", true )
-    ->Arg( 40 )->Arg( 200 )->Arg( 1000 )->Unit( benchmark::kNanosecond );
+    ->Arg( 40 )
+    ->Arg( 200 )
+    ->Arg( 1000 )
+    ->Unit( benchmark::kNanosecond );
 
 BENCHMARK_MAIN();
