@@ -34,7 +34,10 @@ concurrency slot.
 
 Concurrency limit: at most **5** issues with `agent:claimed`. Never
 claim an issue that is assigned to a human, already linked to an open
-non-agent PR, or missing `agent:ok`. Once a machine account such as
+non-agent PR, missing `agent:ok`, or carrying `agent:needs-input`;
+escalation keeps `agent:ok`, so only an explicit human action
+(removing `agent:needs-input`) makes an issue claimable again. Once
+a machine account such as
 `ptusa-bot` exists, the claim signal may move from the
 `agent:claimed` label to assigning the issue to the bot; eligibility
 (`agent:ok`) and escalation (`agent:needs-input`) stay labels.
@@ -45,37 +48,57 @@ Labels").
 
 ## Tick procedure
 
-1. Sync: `git fetch sav-oss-org master --quiet`.
+Before touching anything, take the tick lock: `mkdir -p ../ptusa-wt`,
+then `mkdir ../ptusa-wt/tick.lock`. It serializes the whole tick -
+replies, pushes, re-labels, claiming - not just claiming; remove it
+on exit. Transient coordination, not state. Ticks run on one
+machine, so a local lock suffices. The holder writes its start UTC
+epoch to `tick.lock/owner`; a lock whose epoch is older than 30
+minutes is stale and may be removed and retaken, so a killed tick
+cannot block later ones.
+
+1. Sync: `git fetch sav-oss-org master --quiet`. The remote name
+   `sav-oss-org` is the upstream
+   `https://github.com/sav-oss-org/ptusa_main.git`; create it during
+   clone setup when missing (`git remote add sav-oss-org <url>`);
+   `origin` stays the maintainer fork.
 2. Advance every `agent:claimed` process exactly one step:
    - PR has failing checks: if the same check already failed with the
      same cause before, do not retry; if it is unrelated to the diff,
      report it as infra; otherwise diagnose and push a fix. Max 3
-     attempts per check, then `agent:needs-input`.
+     attempts per check, then `agent:needs-input`. The count comes
+     from GitHub, not local files: earlier failed runs of the same
+     check with the same cause under previous heads of the PR.
    - PR has unaddressed review threads: reply in each thread and push
-     fixes. Max 3 rounds per thread, then `agent:needs-input` and a
-     mention of the reviewer. Never resolve a thread opened by a human.
+     fixes. Max 3 rounds per thread (earlier agent replies in that
+     thread), then `agent:needs-input` and a mention of the
+     reviewer. Never resolve a thread opened by a human.
    - PR is green with open threads answered: add `agent:done` to the
      PR once, remove `agent:claimed` to free the slot, and stop
      touching it; merging is humans only. Post a "ready for human
      review" comment only when it carries extra context worth
      explaining.
 3. Advance handed-off processes: for every open PR labeled
-   `agent:done`, if a human opened new review threads or required
-   checks turned red, remove `agent:done`, re-apply `agent:claimed`
-   to the linked issue (no eligibility re-checks; the concurrency
-   slot rules apply), and let the next tick advance it like any
-   claimed process.
-4. GitHub has no atomic label compare-and-set, so serialize claiming
-   under an exclusive lock for this step: `mkdir ../ptusa-wt/tick.lock`
-   fails while another tick holds it (transient coordination, not
-   state); remove the lock on exit. Ticks run on one machine, so a
-   local lock suffices. While holding it, take the oldest unclaimed
+   `agent:done`, if a human opened new review threads, submitted a
+   `CHANGES_REQUESTED` review, or required checks turned red, take
+   the PR back: remove `agent:done`, apply `agent:claimed` to the
+   linked issue (no eligibility re-checks), and let the next tick
+   advance it like any claimed process. Reactivation occupies a
+   slot, so it obeys the limit of 5: when all slots are busy, leave
+   `agent:done` in place; the trigger persists and a later tick
+   retries.
+4. Claiming runs under the tick lock taken before step 2 (GitHub has
+   no atomic label compare-and-set). While holding it, take the
+   oldest unclaimed
    `agent:ok` issue. Before claiming, verify no human already works
    on it: no assignees, no entry in
    `closedByPullRequestsReferences` pointing at an open PR, and no
    open PR body mentioning `#<issue>` (`gh pr list --state open`).
    Claim only then: label it `agent:claimed`, and spawn one sub-agent
-   with the full contract below.
+   with the full contract below. If the worktree creation or the
+   spawn fails, release the claim (remove `agent:claimed`) before
+   the tick exits; a repeated failure becomes `agent:needs-input`
+   with a report, so no slot leaks.
 5. Print a summary table (issue, PR, state, next action) and exit.
 
 ## Working copies
@@ -103,8 +126,10 @@ experiment and measure before relying on it.
 
 Include all of this in the sub-agent prompt:
 
-- Timing bookends: first action `date -u +%s > "$WT/.agent_start"`,
-  final report must include wall-clock runtime computed from it.
+- Timing bookends: the prompt carries the absolute worktree path,
+  the sub-agent exports `WT` to it before any other action, and the
+  first action is `date -u +%s > "$WT/.agent_start"`; the final
+  report must include wall-clock runtime computed from it.
 - Read `AGENTS.md`, `docs/CONTRIBUTING.md`, and
   `.github/copilot-instructions.md` before coding.
 - One issue, one branch (snake_case), one focused PR into
@@ -119,6 +144,9 @@ Include all of this in the sub-agent prompt:
   (`bug`), `add_`
   (`enhancement`, `[DEVICE]`, new devices as `add_device_<name>`),
   `remove_`, `refactor_`, `ci_` (CI and test infrastructure), `docs_`.
+  A `Task` takes its prefix from the verb of the change (typically
+  `fix_`, `add_`, or `refactor_`); when the verb is unclear, treat
+  the issue as needing maintainer input instead of guessing.
   Never use Conventional Branch slashes (`feat/`, `fix/`);
   `dependabot/*` belongs to the bot. Do not confuse the `bug` label
   (issues) with the `bugfix` label (PR kind).
@@ -141,19 +169,21 @@ Include all of this in the sub-agent prompt:
   change with a `GET` on the same path (`.type.name`).
 - Once the PR is open, comment the PR URL on the issue
   (`gh issue comment <issue> --repo sav-oss-org/ptusa_main --body
-  <pr-url>`): that comment is the claim signal the label protocol
-  promises.
+  "<pr-url> plus the AI footer below"`): that comment is the claim
+  signal the label protocol promises.
 - Request the issue author as a reviewer on the PR
   (`gh pr edit <PR> --repo sav-oss-org/ptusa_main --add-reviewer
   <issue-author>`), so the reporter verifies the fix against the
   reported problem; skip it when the issue author is the PR author.
 - Every GitHub post an agent writes under the maintainer account
   (issue/PR comments, review-thread replies) must end with its own
-  final line: `🤖 Posted with AI assistance (Zed agent)`. Bodies
+  final line: `🤖 Posted with AI assistance (<agent-name>)` naming
+  the executing agent (`Zed agent` for Zed). Bodies
   of issues and PRs keep using the opening `🤖 Generated with AI
   assistance` instead; never hide the maintainer's identity in prose.
 - Forbidden without a human decision: merging, approving, resolving
-  human threads, touching `deps/` submodules, adding labels,
+  human threads, touching `deps/` submodules, adding labels beyond
+  the documented `agent:*` pipeline-state transitions above,
   `git commit --amend` of pushed commits, force-push. Editing
   workflows or CI files is allowed only for a claimed `ci_` issue,
   only within its stated scope, and never to job permissions,
@@ -162,7 +192,10 @@ Include all of this in the sub-agent prompt:
   build directory; full builds only when the change needs them and the
   user allowed builds.
 - If the task cannot be decided from repository docs and code, stop
-  with the line `NEEDS-HUMAN: <question>` instead of guessing.
+  with the line `NEEDS-HUMAN: <question>` instead of guessing. The
+  tick then hands the process to a human: label `agent:needs-input`,
+  remove `agent:claimed` to free the slot, and post the question as
+  an issue comment with the AI footer.
 
 ## Review replies
 
@@ -175,8 +208,12 @@ Include all of this in the sub-agent prompt:
 
 - 5 processes claimed: do not claim more; advance and report only.
 - The same tick step fails 3 ticks in a row for one process: label
-  `agent:needs-input` and report.
-- Infra or flaky-external failures: report only, never loop on them.
+  `agent:needs-input` and report. The counter is the number of
+  earlier `pipeline: <step> failed (<cause>)` report comments for
+  that step on the issue, so it survives a tick restart.
+- Infra or flaky-external failures: report once, then hand the
+  process to a human (`agent:needs-input`, `agent:claimed` removed),
+  never loop; a human re-includes it by clearing the label.
 
 ## Command reference
 
