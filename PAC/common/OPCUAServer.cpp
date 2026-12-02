@@ -57,6 +57,12 @@ UA_StatusCode OPCUA_server::init( short int port )
                 server = nullptr;
                 return status;
                 }
+
+            G_LOG->warning( "OPCUA_server::init: the OPC UA endpoint has "
+                "no encryption (SecurityPolicy#None), so the password of "
+                "the user '%s' travels in clear text. Use '--opc_user' "
+                "and '--opc_pass' only on a trusted network.",
+                user.c_str() );
             }
         }
 

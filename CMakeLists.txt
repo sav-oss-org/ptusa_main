@@ -491,8 +491,8 @@ if (WIN32)
   -h, --help             Print help info
   -r, --rcrc             Reset params
       --opc arg          OPC UA server behavior \(off, r, rw\)
-      --opc_user arg     OPC UA server user name for client connections
-      --opc_pass arg     OPC UA server password for client connections
+      --opc_user arg     OPC UA server user name, no endpoint encryption
+      --opc_pass arg     OPC UA server password, no endpoint encryption
       --sys_path arg     Sys path \(default: \./sys\)
       --path arg         Path \(default: \.\)
       --extra_paths arg  Extra paths \(default: \./dairy-sys\)
@@ -511,8 +511,8 @@ else()
   -h, --help             Print help info
   -r, --rcrc             Reset params
       --opc arg          OPC UA server behavior \(off, r, rw\)
-      --opc_user arg     OPC UA server user name for client connections
-      --opc_pass arg     OPC UA server password for client connections
+      --opc_user arg     OPC UA server user name, no endpoint encryption
+      --opc_pass arg     OPC UA server password, no endpoint encryption
       --sys_path arg     Sys path \(default: \./sys\)
       --path arg         Path \(default: \.\)
       --extra_paths arg  Extra paths \(default: \./dairy-sys\)
@@ -619,7 +619,8 @@ set(STDOUT_CAPTURE_LOCKED_FILTER
     "tech_object.set_mode"
     "project_manager.proc_main_params"
     "project_manager.lua_load_configuration"
-    "project_manager.apply_opc_mode")
+    "project_manager.apply_opc_mode"
+    "OPCUA_server_test.credentials")
 
 # Тесты, которые используют общий tcp_communicator socket
 set(TCP_SOCKET_LOCKED_FILTER

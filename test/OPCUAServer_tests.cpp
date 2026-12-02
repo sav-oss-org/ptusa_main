@@ -48,8 +48,14 @@ TEST_F( OPCUA_server_test, credentials )
 
     G_OPCUA_SERVER.set_credentials( "tester", "secret" );
 
+    testing::internal::CaptureStdout();
     auto res = G_OPCUA_SERVER.init_all_and_start();
+    auto init_output = testing::internal::GetCapturedStdout();
     ASSERT_EQ( UA_STATUSCODE_GOOD, res );
+
+    // The server exposes only SecurityPolicy#None, so the startup log
+    // must warn that the password travels in clear text.
+    EXPECT_NE( std::string::npos, init_output.find( "clear text" ) );
 
     auto config = UA_Server_getConfig( G_OPCUA_SERVER.get_server() );
     ASSERT_NE( nullptr, config );
@@ -132,8 +138,14 @@ TEST_F( OPCUA_server_test, credentials )
     // Without credentials the anonymous login stays available.
     G_OPCUA_SERVER.set_credentials( "", "" );
 
+    testing::internal::CaptureStdout();
     res = G_OPCUA_SERVER.init_all_and_start();
+    init_output = testing::internal::GetCapturedStdout();
     ASSERT_EQ( UA_STATUSCODE_GOOD, res );
+
+    // Without credentials there is no password, so the server must not
+    // warn about a clear text password.
+    EXPECT_EQ( std::string::npos, init_output.find( "clear text" ) );
 
     config = UA_Server_getConfig( G_OPCUA_SERVER.get_server() );
     ASSERT_NE( nullptr, config );

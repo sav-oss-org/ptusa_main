@@ -248,8 +248,8 @@ Usage:
   -h, --help             Print help info
   -r, --rcrc             Reset params
       --opc arg          OPC UA server behavior (off, r, rw)
-      --opc_user arg     OPC UA server user name for client connections
-      --opc_pass arg     OPC UA server password for client connections
+      --opc_user arg     OPC UA server user name, no endpoint encryption
+      --opc_pass arg     OPC UA server password, no endpoint encryption
       --sys_path arg     Sys path (default: ./sys)
       --path arg         Path (default: .)
       --extra_paths arg  Extra paths (default: ./dairy-sys)
@@ -268,8 +268,8 @@ Usage:
   -h, --help             Print help info
   -r, --rcrc             Reset params
       --opc arg          OPC UA server behavior (off, r, rw)
-      --opc_user arg     OPC UA server user name for client connections
-      --opc_pass arg     OPC UA server password for client connections
+      --opc_user arg     OPC UA server user name, no endpoint encryption
+      --opc_pass arg     OPC UA server password, no endpoint encryption
       --sys_path arg     Sys path (default: ./sys)
       --path arg         Path (default: .)
       --extra_paths arg  Extra paths (default: ./dairy-sys)

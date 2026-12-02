@@ -65,9 +65,9 @@ int project_manager::proc_main_params( int argc, const char* argv[] )
 
         ( "opc", "OPC UA server behavior (off, r, rw)",
             cxxopts::value<std::string>() )
-        ( "opc_user", "OPC UA server user name for client connections",
+        ( "opc_user", "OPC UA server user name, no endpoint encryption",
             cxxopts::value<std::string>() )
-        ( "opc_pass", "OPC UA server password for client connections",
+        ( "opc_pass", "OPC UA server password, no endpoint encryption",
             cxxopts::value<std::string>() )
 
         ( "sys_path", "Sys path",
