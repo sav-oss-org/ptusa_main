@@ -483,40 +483,42 @@ if (WIN32)
         PROPERTIES PASS_REGULAR_EXPRESSION
 [[
 (.*)
-  -v, --version          Print version info
-  -d, --debug            Enable debugging
-      --no_io            No communicate with I\\O nodes \(default: true\)
-      --read_only_io     Read only from I\\O nodes \(default: true\)
-  -p, --port arg         Param port \(default: 10000\)
-  -h, --help             Print help info
-  -r, --rcrc             Reset params
-      --opc arg          OPC UA server behavior \(off, r, rw\)
-      --opc_user arg     OPC UA server user name, no endpoint encryption
-      --opc_pass arg     OPC UA server password, no endpoint encryption
-      --sys_path arg     Sys path \(default: \./sys\)
-      --path arg         Path \(default: \.\)
-      --extra_paths arg  Extra paths \(default: \./dairy-sys\)
-      --sleep_time arg   Sleep time, ms \(default: 2\)
+  -v, --version            Print version info
+  -d, --debug              Enable debugging
+      --no_io              No communicate with I\\O nodes \(default: true\)
+      --read_only_io       Read only from I\\O nodes \(default: true\)
+  -p, --port arg           Param port \(default: 10000\)
+  -h, --help               Print help info
+  -r, --rcrc               Reset params
+      --opc arg            OPC UA server behavior \(off, r, rw\)
+      --opc_user arg       OPC UA server user name, no endpoint encryption
+      --opc_pass arg       OPC UA server password, no endpoint encryption
+      --opc_pass_file arg  OPC UA password file, not shown in process list
+      --sys_path arg       Sys path \(default: \./sys\)
+      --path arg           Path \(default: \.\)
+      --extra_paths arg    Extra paths \(default: \./dairy-sys\)
+      --sleep_time arg     Sleep time, ms \(default: 2\)
 ]] )
 else()
     set_tests_properties( run_no_command_line_arguments
         PROPERTIES PASS_REGULAR_EXPRESSION
 [[
 (.*)
-  -v, --version          Print version info
-  -d, --debug            Enable debugging
-      --no_io            No communicate with I\\O nodes
-      --read_only_io     Read only from I\\O nodes
-  -p, --port arg         Param port \(default: 10000\)
-  -h, --help             Print help info
-  -r, --rcrc             Reset params
-      --opc arg          OPC UA server behavior \(off, r, rw\)
-      --opc_user arg     OPC UA server user name, no endpoint encryption
-      --opc_pass arg     OPC UA server password, no endpoint encryption
-      --sys_path arg     Sys path \(default: \./sys\)
-      --path arg         Path \(default: \.\)
-      --extra_paths arg  Extra paths \(default: \./dairy-sys\)
-      --sleep_time arg   Sleep time, ms \(default: 2\)
+  -v, --version            Print version info
+  -d, --debug              Enable debugging
+      --no_io              No communicate with I\\O nodes
+      --read_only_io       Read only from I\\O nodes
+  -p, --port arg           Param port \(default: 10000\)
+  -h, --help               Print help info
+  -r, --rcrc               Reset params
+      --opc arg            OPC UA server behavior \(off, r, rw\)
+      --opc_user arg       OPC UA server user name, no endpoint encryption
+      --opc_pass arg       OPC UA server password, no endpoint encryption
+      --opc_pass_file arg  OPC UA password file, not shown in process list
+      --sys_path arg       Sys path \(default: \./sys\)
+      --path arg           Path \(default: \.\)
+      --extra_paths arg    Extra paths \(default: \./dairy-sys\)
+      --sleep_time arg     Sleep time, ms \(default: 2\)
 ]] )
 endif()
 
