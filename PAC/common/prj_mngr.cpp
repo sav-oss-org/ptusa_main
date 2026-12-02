@@ -205,19 +205,25 @@ int project_manager::proc_main_params( int argc, const char* argv[] )
                 return 1;
                 }
 
-            std::getline( password_file, opc_pass );
+            // Пароль читается в локальную переменную,
+            // чтобы пустой файл не смог перенять значение
+            // от предыдущего разбора параметров.
+            std::string file_pass;
+            std::getline( password_file, file_pass );
             // Файл с паролем мог быть сохранен с переводом строки Windows.
-            if ( !opc_pass.empty() && opc_pass.back() == 0x0D )
+            if ( !file_pass.empty() && file_pass.back() == 0x0D )
                 {
-                opc_pass.pop_back();
+                file_pass.pop_back();
                 }
 
-            if ( opc_pass.empty() )
+            if ( file_pass.empty() )
                 {
                 G_LOG->error( "OPC UA server password file '%s' "
                     "is empty.", file_name.c_str() );
                 return 1;
                 }
+
+            opc_pass = file_pass;
             }
         else
             {
