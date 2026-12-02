@@ -6,31 +6,31 @@
 #include "version_info.h"
 
 namespace
-{
-std::string MakeBuildID()
     {
-    std::string id { PRODUCT_VERSION_FULL_STR "+" PTUSA_GIT_SHA };
-    if ( PTUSA_GIT_DIRTY )
+    std::string MakeBuildID()
         {
-        id += "-dirty";
+        std::string id{ PRODUCT_VERSION_FULL_STR "+" PTUSA_GIT_SHA };
+        if ( PTUSA_GIT_DIRTY )
+            {
+            id += "-dirty";
+            }
+        return id;
         }
-    return id;
     }
-}
 
 const char* build_info::GetBuildID()
     {
-    static const std::string id { MakeBuildID() };
+    static const std::string id{ MakeBuildID() };
     return id.c_str();
     }
 
 std::string build_info::GetVersionText()
     {
-    std::string text { PTUSA_PROJECT_NAME " version " };
+    std::string text{ PTUSA_PROJECT_NAME " version " };
     text += GetBuildID();
     text += " (" PTUSA_BUILD_DATE ")\n";
 
-    if ( '\0' != PTUSA_INFO_URL [ 0 ] )
+    if ( '\0' != PTUSA_INFO_URL[ 0 ] )
         {
         text += PTUSA_INFO_URL;
         text += '\n';

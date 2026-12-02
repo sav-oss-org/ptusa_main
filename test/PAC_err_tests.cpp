@@ -14,8 +14,10 @@ TEST( PAC_critical_errors_manager, network_alarm_identifies_listener )
     std::array<char, 4096> buffer{};
     u_int_2 id = 0;
     manager->save_as_Lua_str( buffer.data(), id );
-    EXPECT_THAT( buffer.data(), HasSubstr( "Мастер : вызов функции bind(...)" ) );
-    EXPECT_THAT( buffer.data(), HasSubstr( "Modbus : вызов функции bind(...)" ) );
+    EXPECT_THAT(
+        buffer.data(), HasSubstr( "Мастер : вызов функции bind(...)" ) );
+    EXPECT_THAT(
+        buffer.data(), HasSubstr( "Modbus : вызов функции bind(...)" ) );
     EXPECT_THAT( buffer.data(), Not( HasSubstr( "{}" ) ) );
     manager->reset_all_error();
     }

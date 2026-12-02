@@ -25,46 +25,46 @@ namespace
     // Случайная соль и режим 0700 исключают предсоздание каталога
     // другим процессом (CWE-377, cpp:S5443).
     class TempCwd
-    {
-    public:
-        explicit TempCwd( const std::string& test_name )
-            : m_previous { std::filesystem::current_path() }
         {
-            std::random_device rnd {};
-            m_directory = m_previous /
-                ( "ptusa_" + test_name + "_" +
-                    std::to_string( process_id() ) + "_" +
-                    std::to_string( rnd() ) + std::to_string( rnd() ) );
-            std::filesystem::remove_all( m_directory );
-            std::filesystem::create_directories( m_directory );
-            std::filesystem::permissions( m_directory,
-                std::filesystem::perms::owner_all );
-            std::filesystem::current_path( m_directory );
-        }
+        public:
+            explicit TempCwd( const std::string& test_name ) :
+                m_previous{ std::filesystem::current_path() }
+                {
+                std::random_device rnd{};
+                m_directory = m_previous / ( "ptusa_" + test_name + "_" +
+                                               std::to_string( process_id() ) +
+                                               "_" + std::to_string( rnd() ) +
+                                               std::to_string( rnd() ) );
+                std::filesystem::remove_all( m_directory );
+                std::filesystem::create_directories( m_directory );
+                std::filesystem::permissions(
+                    m_directory, std::filesystem::perms::owner_all );
+                std::filesystem::current_path( m_directory );
+                }
 
-        ~TempCwd()
-        {
-            std::error_code ignore {};
-            std::filesystem::current_path( m_previous, ignore );
-            std::filesystem::remove_all( m_directory, ignore );
-        }
+            ~TempCwd()
+                {
+                std::error_code ignore{};
+                std::filesystem::current_path( m_previous, ignore );
+                std::filesystem::remove_all( m_directory, ignore );
+                }
 
-        TempCwd( const TempCwd& ) = delete;
-        TempCwd& operator=( const TempCwd& ) = delete;
+            TempCwd( const TempCwd& ) = delete;
+            TempCwd& operator=( const TempCwd& ) = delete;
 
-    private:
-        static long process_id()
-        {
+        private:
+            static long process_id()
+                {
 #ifdef WIN_OS
-            return _getpid();
+                return _getpid();
 #else
-            return static_cast<long>( ::getpid() );
+                return static_cast<long>( ::getpid() );
 #endif // WIN_OS
-        }
+                }
 
-        std::filesystem::path m_previous;
-        std::filesystem::path m_directory;
-    };
+            std::filesystem::path m_previous;
+            std::filesystem::path m_directory;
+        };
     }
 
 TEST( params_manager, was_successful_init )
@@ -83,7 +83,7 @@ TEST( params_manager, was_successful_init )
 
 TEST( params_manager, evaluate )
     {
-    TempCwd cwd { "params_manager.evaluate" };
+    TempCwd cwd{ "params_manager.evaluate" };
 
     auto pm = params_manager::get_instance();
     pm->init( 0x12345678 );
@@ -96,7 +96,7 @@ TEST( params_manager, evaluate )
 
 TEST( params_manager, evaluate_saves_after_intervals )
     {
-    TempCwd cwd { "params_manager.evaluate_saves_after_intervals" };
+    TempCwd cwd{ "params_manager.evaluate_saves_after_intervals" };
 
     auto pm = params_manager::get_instance();
     pm->init( 0x12345678 );
@@ -137,25 +137,22 @@ namespace
         return nullptr;
         }
 
-    size_t bad_fread( [[maybe_unused]] void* ptr,
-        [[maybe_unused]] size_t size,
-        [[maybe_unused]] size_t count,
-        [[maybe_unused]] FILE* stream )
+    size_t bad_fread( [[maybe_unused]] void* ptr, [[maybe_unused]] size_t size,
+        [[maybe_unused]] size_t count, [[maybe_unused]] FILE* stream )
         {
         return 0;
         }
 
 #ifdef LINUX_OS
-    int bad_access( [[maybe_unused]] const char* pathname,
-        [[maybe_unused]] int mode )
+    int bad_access(
+        [[maybe_unused]] const char* pathname, [[maybe_unused]] int mode )
         {
         errno = EACCES;
         return -1;
         }
 
     size_t bad_fwrite( [[maybe_unused]] const void* ptr,
-        [[maybe_unused]] size_t size,
-        [[maybe_unused]] size_t count,
+        [[maybe_unused]] size_t size, [[maybe_unused]] size_t count,
         [[maybe_unused]] FILE* stream )
         {
         return 0;
@@ -167,7 +164,7 @@ namespace
 
 TEST( SRAM, constructor )
     {
-    TempCwd cwd { "SRAM.constructor" };
+    TempCwd cwd{ "SRAM.constructor" };
 
     SRAM sram( "test_sram1.bin", DATA_SIZE );
 
@@ -177,7 +174,7 @@ TEST( SRAM, constructor )
 
 TEST( SRAM, load )
     {
-    TempCwd cwd { "SRAM.load" };
+    TempCwd cwd{ "SRAM.load" };
 
     auto test_file = "test_sram2.bin";
 
@@ -222,7 +219,7 @@ TEST( SRAM, load )
 
 TEST( SRAM, safe_save )
     {
-    TempCwd cwd { "SRAM.safe_save" };
+    TempCwd cwd{ "SRAM.safe_save" };
 
     SRAM good_sram( "test_sram3.bin", DATA_SIZE );
 
@@ -261,8 +258,8 @@ TEST( SRAM, safe_save_create_error_logged_once )
 
     const std::string marker = "Can't open file";
     size_t count = 0;
-    for ( auto pos = output.find( marker );
-        pos != std::string::npos; pos = output.find( marker, pos + 1 ) )
+    for ( auto pos = output.find( marker ); pos != std::string::npos;
+        pos = output.find( marker, pos + 1 ) )
         {
         count++;
         }
@@ -271,15 +268,16 @@ TEST( SRAM, safe_save_create_error_logged_once )
 
     // Путь в сообщении должен быть абсолютным, иначе невозможно понять,
     // в каком каталоге запрещена запись.
-    auto expected = ( std::filesystem::current_path()
-        / "test_sram4.bin.tmp" ).lexically_normal().string();
+    auto expected = ( std::filesystem::current_path() / "test_sram4.bin.tmp" )
+                        .lexically_normal()
+                        .string();
     EXPECT_NE( std::string::npos, output.find( expected ) );
     }
 
 #ifdef LINUX_OS
 TEST( SRAM, safe_save_write_error )
     {
-    TempCwd cwd { "SRAM.safe_save_write_error" };
+    TempCwd cwd{ "SRAM.safe_save_write_error" };
 
     SRAM sram( "test_sram9.bin", DATA_SIZE );
 
@@ -301,21 +299,21 @@ TEST( SRAM, safe_save_write_error )
 
 TEST( SRAM, get_directory )
     {
-    TempCwd cwd { "SRAM.get_directory" };
+    TempCwd cwd{ "SRAM.get_directory" };
 
     SRAM sram( "subdir/test_sram5.bin", DATA_SIZE );
 
     // Путь хранится в абсолютном виде, поэтому каталог хранения файла данных
     // не зависит от текущего каталога процесса.
-    EXPECT_EQ( std::filesystem::current_path() / "subdir",
-        sram.get_directory() );
+    EXPECT_EQ(
+        std::filesystem::current_path() / "subdir", sram.get_directory() );
 
     std::filesystem::remove( sram.get_directory() );
     }
 
 TEST( SRAM, storage_directory_created )
     {
-    TempCwd cwd { "SRAM.storage_directory_created" };
+    TempCwd cwd{ "SRAM.storage_directory_created" };
 
     const std::filesystem::path directory{ "test_storage_dir/nested" };
 
@@ -331,8 +329,7 @@ TEST( SRAM, storage_directory_created )
     // Перед созданием файлов права на запись в каталог проверяются, поэтому
     // сохранение в созданный каталог должно завершиться успешно.
     EXPECT_EQ( 0, sram.safe_save() );
-    EXPECT_TRUE(
-        std::filesystem::exists( directory / "test_sram6.bin" ) );
+    EXPECT_TRUE( std::filesystem::exists( directory / "test_sram6.bin" ) );
 
     std::filesystem::remove_all( "test_storage_dir" );
     }
@@ -348,20 +345,21 @@ TEST( SRAM, storage_directory_create_error_logged )
 
     testing::internal::CaptureStdout();
 
-    SRAM sram( std::filesystem::path( blocker ) / "nested/test.bin",
-        DATA_SIZE );
+    SRAM sram(
+        std::filesystem::path( blocker ) / "nested/test.bin", DATA_SIZE );
 
     auto output = testing::internal::GetCapturedStdout();
 
     std::filesystem::remove( blocker );
 
-    EXPECT_NE( std::string::npos,
-        output.find( "Can't create storage directory" ) );
+    EXPECT_NE(
+        std::string::npos, output.find( "Can't create storage directory" ) );
 
     // Сообщение должно содержать абсолютный путь каталога, иначе причину
     // отказа невозможно найти в файловой системе контроллера.
     auto expected = ( std::filesystem::current_path() / blocker / "nested" )
-        .lexically_normal().string();
+                        .lexically_normal()
+                        .string();
     EXPECT_NE( std::string::npos, output.find( expected ) );
     }
 
@@ -383,8 +381,8 @@ TEST( SRAM, storage_directory_write_error_logged )
     subhook_remove( access_hook );
     subhook_free( access_hook );
 
-    EXPECT_NE( std::string::npos,
-        output.find( "Can't write to storage directory" ) );
+    EXPECT_NE(
+        std::string::npos, output.find( "Can't write to storage directory" ) );
 
     // Причина отказа и пользователь, под которым запущен процесс, позволяют
     // отличить случай «каталог создан от root» от других отказов.

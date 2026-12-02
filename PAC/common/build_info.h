@@ -9,7 +9,7 @@
 // artifact to the exact repository state it was compiled from.
 
 namespace build_info
-{
+    {
     // Full one-line version string "<version>+<git sha>[-dirty]";
     // the sha is "unknown" for builds without the repository
     // information. --version shows it, and PAC_info reports the
@@ -38,6 +38,6 @@ namespace build_info
     // True when the tree carried uncommitted changes at configure
     // time.
     bool IsDirtyBuild();
-}
+    }
 
 #endif
