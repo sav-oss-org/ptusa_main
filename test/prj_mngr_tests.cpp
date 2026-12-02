@@ -108,6 +108,16 @@ const char* const OPC_ERR_USER_PASS =
 #endif
     ;
 
+const char* const OPC_ERR_EMPTY_USER =
+#ifndef WIN_OS
+    "\x1B[31m"
+#endif
+    "ERROR  (3) -> OPC UA server user name must not be empty.\n"
+#ifndef WIN_OS
+    "\x1B[0m"
+#endif
+    ;
+
 const char* const BUS_COUPLERS_ENABLED =
 #ifndef WIN_OS
     "\x1B[33m"
@@ -455,6 +465,36 @@ Usage:
 
     debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
     debug += tmp.str() + OPC_ERR_USER_PASS;
+    EXPECT_EQ( output, debug );
+
+    EXPECT_EQ( "", G_OPCUA_SERVER.get_user() );
+
+    // Задаем только пароль без имени пользователя - ошибка.
+    std::array<const char*, 3> argv_pass_only{ "ptusa_main.exe",
+        "main.plua", "--opc_pass=secret" };
+    testing::internal::CaptureStdout();
+    res = G_PROJECT_MANAGER->proc_main_params( argv_pass_only.size(),
+        argv_pass_only.data() );
+    output = testing::internal::GetCapturedStdout();
+    ASSERT_EQ( 1, res );
+
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
+    debug += tmp.str() + OPC_ERR_USER_PASS;
+    EXPECT_EQ( output, debug );
+
+    EXPECT_EQ( "", G_OPCUA_SERVER.get_user() );
+
+    // Имя пользователя задано, но оно пустое - ошибка.
+    std::array<const char*, 4> argv_empty_user{ "ptusa_main.exe",
+        "main.plua", "--opc_user=", "--opc_pass=secret" };
+    testing::internal::CaptureStdout();
+    res = G_PROJECT_MANAGER->proc_main_params( argv_empty_user.size(),
+        argv_empty_user.data() );
+    output = testing::internal::GetCapturedStdout();
+    ASSERT_EQ( 1, res );
+
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
+    debug += tmp.str() + OPC_ERR_EMPTY_USER;
     EXPECT_EQ( output, debug );
 
     EXPECT_EQ( "", G_OPCUA_SERVER.get_user() );

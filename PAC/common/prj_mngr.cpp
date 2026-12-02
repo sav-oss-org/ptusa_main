@@ -166,6 +166,13 @@ int project_manager::proc_main_params( int argc, const char* argv[] )
         return 1;
         }
 
+    if ( result.count( "opc_user" ) &&
+        result[ "opc_user" ].as<std::string>().empty() )
+        {
+        G_LOG->error( "OPC UA server user name must not be empty." );
+        return 1;
+        }
+
     if ( result.count( "opc_user" ) )
         {
         opc_user = result[ "opc_user" ].as<std::string>();
