@@ -545,7 +545,7 @@ set(PTUSA_APP_HOST "" CACHE STRING "Адрес контроллера для у�
 set(PTUSA_APP_SSH_KEY "" CACHE STRING "Ключ PuTTY для упаковки (пусто = tools/local-settings.cmake или IOL_SSH_KEY)")
 #Режим упаковки: пусто — remote, local — сборка пакета на Linux.
 set(PTUSA_ACF_MODE "" CACHE STRING "Режим упаковки ACF (пусто = remote, local — Linux)")
-#Каталог PLCnext SDK для режимов local и remote; пусто — из окржения.
+#Каталог PLCnext SDK для режимов local и remote; пусто — из окружения.
 set(PTUSA_ACF_SDK "$ENV{PLCNEXT_SDK_ROOT}" CACHE STRING "Каталог PLCnext SDK (пусто = из окружения)")
 
 add_custom_target(acf_package
