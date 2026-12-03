@@ -629,11 +629,22 @@ $SSH "mkdir -p /tmp/${NAME}-meta"
 $SCP "$BINARY" "$HOST:/tmp/$NAME"
 for remote_lib in ld-linux-aarch64.so.1 libc.so.6 libm.so.6 \
         libstdc++.so.6 libgcc_s.so.1; do
-    if [ -f "$LIBS/$remote_lib" ]; then
-        $SCP "$LIBS/$remote_lib" "$HOST:/tmp/$remote_lib" >/dev/null
-    elif [ "$DRYRUN" != 1 ]; then
-        echo '   нет библиотеки: '"$remote_lib"'.'
+    remote_path=
+    for remote_base in \
+            "$SDK/sysroots/cortexa53-crypto-pxc-linux/lib" "$LIBS"; do
+        if [ -f "$remote_base/$remote_lib" ]; then
+            remote_path=$remote_base/$remote_lib
+            break
+        fi
+    done
+    if [ -z "$remote_path" ]; then
+        if [ "$DRYRUN" = 1 ]; then
+            continue
+        fi
+        echo '   нет библиотеки: '"$remote_lib"'.' >&2
+        exit 1
     fi
+    $SCP "$remote_path" "$HOST:/tmp/$remote_lib" >/dev/null
 done
 $SCP "$WORK/app/$NAME.container" \
     "$HOST:/tmp/${NAME}-meta/$NAME.container" >/dev/null
@@ -651,8 +662,8 @@ cp /tmp/$NAME /tmp/${NAME}-img/$NAME
 chmod 755 /tmp/${NAME}-img/$NAME
 for lib in ld-linux-aarch64.so.1 libc.so.6 libm.so.6 \
         libstdc++.so.6 libgcc_s.so.1; do
-    cp /tmp/\$lib /tmp/${NAME}-img/lib/\$lib 2>/dev/null || true
-    cp /tmp/\$lib /tmp/${NAME}-img/usr/lib/\$lib 2>/dev/null || true
+    cp /tmp/\$lib /tmp/${NAME}-img/lib/\$lib
+    cp /tmp/\$lib /tmp/${NAME}-img/usr/lib/\$lib
 done
 # Загрузчику нужно право исполнения:
 # без права исполнения ядро не запустит программу.
