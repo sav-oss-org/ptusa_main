@@ -52,9 +52,10 @@ set "VEROPT=-DVERSION=%VER%"
 set "NAMEOPT="
 if /i "%CFG%"=="Debug" set "NAMEOPT=-DNAME=ptusamain_debug"
 
-set "EXTRA="
-if not "%~3"=="" set "EXTRA=-DEXEC_ARGS=%~3"
-if not "%~4"=="" set "EXTRA2=-DHOST=%~4"
+set "EXECOPT="
+if not "%~3"=="" set EXECOPT=-DEXEC_ARGS="%~3"
+set "HOSTOPT="
+if not "%~4"=="" set HOSTOPT=-DHOST="%~4"
 
-cmake "-DCFG=%CFG%" %NAMEOPT% %VEROPT% %EXTRA% %EXTRA2% -P "%~dp0package-acf-app.cmake"
+cmake "-DCFG=%CFG%" %NAMEOPT% %VEROPT% %EXECOPT% %HOSTOPT% -P "%~dp0package-acf-app.cmake"
 exit /b %ERRORLEVEL%
