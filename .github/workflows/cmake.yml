@@ -1089,7 +1089,7 @@ jobs:
             echo "falling back to GitHub generated notes"
           fi
           gh release create "$ver" --draft --target "$SHA" \
-            --title "ptusa_main $ver" \
+            --title "$ver" \
             --repo "$GITHUB_REPOSITORY" \
             "${notes_args[@]}" ||
             gh release view "$ver" --repo "$GITHUB_REPOSITORY" >/dev/null
