@@ -717,7 +717,8 @@ if ! grep -q "\"id\": \"\${ID}\"" /tmp/${NAME}-app/app_info.json; then
     exit 1
 fi
 echo '   проверка образа запуском:'
-podman run --rm localhost/${NAME}:$VERSION -h 2>&1 | head -3 || true
+run_out=\$(podman run --rm localhost/${NAME}:$VERSION -h 2>&1)
+printf '%s\n' "\$run_out" | head -3
 rm -f /tmp/$NAME.app
 mksquashfs /tmp/${NAME}-app /tmp/$NAME.app \
     -comp gzip -b 131072 -noappend >/dev/null 2>&1
