@@ -219,6 +219,33 @@
         "ARP_DEVICE_VERSION": "2026.0.4 LTS (26.0.4.13)"
       }
     },
+    {
+      "name": "build-linux-AXCF2000-2026-LTS-Acf-Release",
+      "displayName": "Linux AXCF2000EA 2026 LTS ACF Release",
+      "description": "ACF application and local package on Linux",
+      "inherits": "build-linux-AXCF2000-2026-LTS-Release",
+      "binaryDir": "${sourceDir}/bin/build/AXCF2000-Acf-linux",
+      "cacheVariables": {
+        "ARP_DEVICE": "",
+        "BUILD_TESTING": "OFF",
+        "CMAKE_INTERPROCEDURAL_OPTIMIZATION": "OFF",
+        "LUASQL_DRIVERS": "none",
+        "PTUSA_APP_NAME": "ptusamain",
+        "PTUSA_APP_EXEC_ARGS": "main.plua",
+        "PTUSA_ACF_MODE": "local"
+      }
+    },
+    {
+      "name": "build-linux-AXCF2000-2026-LTS-Acf-Debug",
+      "displayName": "Linux AXCF2000EA 2026 LTS ACF Debug",
+      "description": "ACF application with symbols and local packaging",
+      "inherits": "build-linux-AXCF2000-2026-LTS-Acf-Release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "PTUSA_APP_NAME": "ptusamain_debug",
+        "PTUSA_APP_EXEC_ARGS": "-d main.plua"
+      }
+    },
 
 
     {
@@ -328,6 +355,24 @@
       "name": "build-linux-AXCF2000-2026-LTS-Release",
       "displayName": "AXCF2000 2026 LTS",
       "configurePreset": "build-linux-AXCF2000-2026-LTS-Release"
+    },
+    {
+      "name": "build-linux-AXCF2000-2026-LTS-Acf-Release",
+      "displayName": "AXCF2000EA 2026 LTS ACF",
+      "configurePreset": "build-linux-AXCF2000-2026-LTS-Acf-Release",
+      "targets": ["ptusa_main"]
+    },
+    {
+      "name": "build-linux-AXCF2000-2026-LTS-Acf-Debug",
+      "displayName": "AXCF2000EA 2026 LTS ACF Debug",
+      "configurePreset": "build-linux-AXCF2000-2026-LTS-Acf-Debug",
+      "targets": ["ptusa_main"]
+    },
+    {
+      "name": "build-linux-AXCF2000-2026-LTS-Acf-Package",
+      "displayName": "AXCF2000EA 2026 LTS ACF package",
+      "configurePreset": "build-linux-AXCF2000-2026-LTS-Acf-Release",
+      "targets": ["acf_package"]
     },
 
 

@@ -225,17 +225,28 @@ sh tools/mkapp-pac.sh \
 
 ### Linux: сборка и упаковка
 
+Для Linux есть отдельные пресеты `…-Acf-Release` и `…-Acf-Debug`:
+`ARP_DEVICE` в таких сборках пустая, поэтому `plcncli` не запускается,
+а `PTUSA_ACF_MODE=local` задаёт режим упаковки. Каталог сборки —
+`bin/build/AXCF2000-Acf-linux`, отдельно от Windows-сборки.
+
 ```sh
-cmake --preset build-linux-AXCF2000-2026-LTS-Release
-cmake --build --preset build-linux-AXCF2000-2026-LTS-Release \
-  --target ptusa_main
-IOL_MODE=local IOL_SDK=/opt/pxc/sdks/AXCF2000EA/2026.0 \
-  cmake --build bin/build/AXCF2000EA_2026.0 --target acf_package
+cmake --preset build-linux-AXCF2000-2026-LTS-Acf-Release
+cmake --build --preset build-linux-AXCF2000-2026-LTS-Acf-Release
+cmake --build --preset build-linux-AXCF2000-2026-LTS-Acf-Package
 ```
 
-Цель `acf_package` передаёт версию и имя из CMake, поэтому `-DVERSION`
-не нужен. Пресеты `…-Acf-*` доступны только на Windows; цели
-`acf_package` и `install_app` объявлены в любом сценарии.
+Пакет появляется в `bin/apps/ptusamain-26.11.11.app`. Пресет
+`…-Acf-Package` собирает только `acf_package` и не меняет
+конфигурацию: используется та, которая настроена последней. Вместо
+пресета можно выполнить `cmake --build bin/build/AXCF2000-Acf-linux
+--target acf_package` после сборки `ptusa_main`.
+
+Каталог SDK пресеты берут из `PLCNEXT_SDK_ROOT`
+(`/opt/pxc/sdks/AXCF2000EA/2026.0`); при другой установке задайте
+`-DPTUSA_ACF_SDK=<каталог>`. Пресет Engineer-сборки тоже собирает
+`ptusa_main`, но требует `plcncli`, поэтому для упаковки удобнее
+ACF-пресеты.
 
 Результат проверяется распаковкой:
 `unsquashfs -l bin/apps/<имя>-<версия>.app`.
@@ -248,7 +259,8 @@ IOL_MODE=local IOL_SDK=/opt/pxc/sdks/AXCF2000EA/2026.0 \
 | только версия пакета | `-DPTUSA_APP_VERSION=…` при конфигурации |
 | имя пакета | `PTUSA_APP_NAME` в пресетах `…-Acf-*` |
 | путь к SDK в Windows | пресет `ACF-default` в `CMakePresets.json` |
-| путь к SDK в Linux и WSL | переменная `IOL_SDK` |
+| путь к SDK в Linux и WSL | `PTUSA_ACF_SDK` или переменная `IOL_SDK` |
+| режим упаковки | `PTUSA_ACF_MODE` (пусто — `remote`, `local` — Linux) |
 | идентификатор приложения | `tools/mkapp-pac.sh`, значение по умолчанию |
 | аргументы запуска | `PTUSA_APP_EXEC_ARGS` в пресете |
 | адрес и ключ контроллера | `tools\local-settings.cmake`, не в git |

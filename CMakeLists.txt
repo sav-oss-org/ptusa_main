@@ -544,6 +544,10 @@ set(PTUSA_APP_NAME "ptusamain" CACHE STRING "Имя приложения ACF (*.
 set(PTUSA_APP_EXEC_ARGS "main.plua" CACHE STRING "Exec= в quadlet (например '-d main.plua')")
 set(PTUSA_APP_HOST "" CACHE STRING "Адрес контроллера для упаковки (пусто = tools/local-settings.cmake или IOL_HOST)")
 set(PTUSA_APP_SSH_KEY "" CACHE STRING "Ключ PuTTY для упаковки (пусто = tools/local-settings.cmake или IOL_SSH_KEY)")
+#Режим упаковки: пусто — remote, local — сборка пакета на Linux.
+set(PTUSA_ACF_MODE "" CACHE STRING "Режим упаковки ACF (пусто = remote, local — Linux)")
+#Каталог PLCnext SDK для режимов local и remote; пусто — из окржения.
+set(PTUSA_ACF_SDK "$ENV{PLCNEXT_SDK_ROOT}" CACHE STRING "Каталог PLCnext SDK (пусто = из окружения)")
 
 add_custom_target(acf_package
     COMMAND ${CMAKE_COMMAND}
@@ -553,6 +557,8 @@ add_custom_target(acf_package
         "-DEXEC_ARGS=${PTUSA_APP_EXEC_ARGS}"
         "-DHOST=${PTUSA_APP_HOST}"
         "-DKEY=${PTUSA_APP_SSH_KEY}"
+        "-DMODE=${PTUSA_ACF_MODE}"
+        "-DSDK=${PTUSA_ACF_SDK}"
         "-DDEVICE_DIR=${_PTUSA_ACF_DIR}"
         "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
         -P "${CMAKE_SOURCE_DIR}/tools/package-acf-app.cmake"
@@ -570,6 +576,8 @@ if(PTUSA_ACF_PACKAGE_AFTER_BUILD)
             "-DEXEC_ARGS=${PTUSA_APP_EXEC_ARGS}"
             "-DHOST=${PTUSA_APP_HOST}"
             "-DKEY=${PTUSA_APP_SSH_KEY}"
+            "-DMODE=${PTUSA_ACF_MODE}"
+            "-DSDK=${PTUSA_ACF_SDK}"
             "-DDEVICE_DIR=${_PTUSA_ACF_DIR}"
             "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
             -P "${CMAKE_SOURCE_DIR}/tools/package-acf-app.cmake"
