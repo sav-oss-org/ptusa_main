@@ -1,18 +1,301 @@
+#ifdef PAC_PLCNEXT
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+#endif
+
 #include "mcaRec.h"
 #include "device/device.h"
 #include "cip_tech_def.h"
+#include "log.h"
 #ifdef MSAPANEL
 #include "msapanel.h"
 #include "dtime.h"
 #endif // MSAPANEL
 
 #ifdef PAC_PLCNEXT
+#include <cerrno>
+#include <cstring>
+#include <fcntl.h>
+#include <unistd.h>
+
+#include <sys/stat.h>
+
 #include <cstdlib>
 #include <string>
 using namespace std::string_literals;
 #endif
 
 #include "utf2cp1251.h"
+
+#include <cctype>
+#include <cerrno>
+#include <cstdio>
+#include <cstring>
+#include <filesystem>
+#include <string>
+#include <system_error>
+
+namespace
+{
+
+/// Emits the rejection diagnostic for an external recipe name.
+void RejectRecipeFileName( const char* reason )
+{
+    G_LOG->error( "mcaRec: recipe file name rejected: %s.", reason );
+}
+
+/// Checks lexically that composedPath stays inside rootPath.
+/// absolute() and relative() consult the current working
+/// directory, so no existing file is required here.
+bool IsInsideRoot( const std::filesystem::path& rootPath,
+    const std::filesystem::path& composedPath )
+{
+    std::error_code ec;
+    const std::filesystem::path rootAbs{ std::filesystem::absolute(
+        rootPath, ec ) };
+    if ( ec )
+        {
+        return false;
+        }
+    const std::filesystem::path composedAbs{
+        std::filesystem::absolute( composedPath, ec ) };
+    const std::filesystem::path inside{ std::filesystem::relative(
+        composedAbs, rootAbs, ec ) };
+    return !ec && !inside.empty()
+        && !( inside.begin() != inside.end()
+            && *inside.begin() == std::filesystem::path{ ".." } );
+}
+
+#ifdef PAC_PLCNEXT
+/// Opens the validated recipe file without following a
+/// leaf symbolic link. Saves pass create as true and get a
+/// single O_RDWR | O_CREAT | O_NOFOLLOW open: a missing
+/// regular file is created, and a leaf replaced by a link
+/// fails with ELOOP instead of colliding on O_EXCL with a
+/// regular file created by another writer. Loads pass false:
+/// a missing file stays missing, as before the validation
+/// change. failed_errno, when not null, receives the errno
+/// of a failed open.
+FILE* OpenRecipeFile( const std::string& path, bool create,
+    int* failed_errno = nullptr )
+{
+    int flags{ O_RDWR | O_NOFOLLOW };
+    if ( create )
+        {
+        flags |= O_CREAT;
+        }
+    int fd{ ::open( path.c_str(), flags, 0666 ) };
+    if ( -1 == fd && nullptr != failed_errno )
+        {
+        *failed_errno = errno;
+        }
+    if ( -1 == fd ) return nullptr;
+    FILE* file{ fdopen( fd, "r+b" ) };
+    if ( nullptr == file ) ::close( fd );
+    return file;
+}
+#endif // PAC_PLCNEXT
+
+/// Writes the recipe image into a validated recipe file.
+int SaveRecipeMemoryToFile( const unsigned char* memory,
+    unsigned long memorySize, const char* fileName )
+{
+    std::string fname;
+    if ( !MakeSafeRecipePath( fileName, fname ) ) return 1;
+#ifdef PAC_PLCNEXT
+    FILE* memFile = OpenRecipeFile( fname, true );
+#else
+    FILE* memFile = fopen( fname.c_str(), "r+b" );
+    if ( nullptr == memFile )
+        {
+        memFile = fopen( fname.c_str(), "w+b" );
+        }
+#endif
+    if ( nullptr == memFile )
+        {
+        // A failed open used to report the success code and
+        // silently lose the recipe image.
+        G_LOG->error(
+            "mcaRec: recipe file open for save failed: %s.",
+            std::strerror( errno ) );
+        return 1;
+        }
+    fseek( memFile, 0, SEEK_SET );
+    fwrite( memory, 1, memorySize, memFile );
+#ifdef PAC_PLCNEXT
+    // chmod через system() исполнил бы синтаксис оболочки
+    // из имени файла рецепта, а fchmodat из libstdc++ с
+    // perm_options::nofollow сначала проверяет тип файла и
+    // оставляет гонку для подменённого симлинка. Поэтому
+    // режим ставится через fchmod уже открытого файла.
+    if ( 0 != ::fchmod( ::fileno( memFile ), 0777 ) )
+        {
+        G_LOG->error( "mcaRec: recipe file permissions not set: %s.",
+            std::strerror( errno ) );
+        }
+#endif // PAC_PLCNEXT
+    fclose( memFile );
+    return 0;
+}
+
+/// Reads a validated recipe file into the recipe image.
+int LoadRecipeMemoryFromFile( unsigned char* memory,
+    unsigned long memorySize, const char* fileName )
+{
+    std::string path;
+    if ( !MakeSafeRecipePath( fileName, path ) )
+        {
+        // Rejected name leaves the image untouched, so a
+        // refused reload keeps the in-memory recipes.
+        return 1;
+        }
+#ifdef PAC_PLCNEXT
+    int open_errno{ 0 };
+    FILE* memFile = OpenRecipeFile( path, false, &open_errno );
+    if ( nullptr == memFile && ENOENT != open_errno )
+        {
+        // Refused open, for example ELOOP on a leaf replaced
+        // by a symbolic link: the image is preserved and the
+        // failure is reported to the caller.
+        return 1;
+        }
+    // A genuinely missing file clears the image, as the
+    // historical r+b load did on a first boot.
+    memset( memory, 0, memorySize );
+    if ( nullptr == memFile ) return 0;
+#else
+    memset( memory, 0, memorySize );
+    FILE* memFile = fopen( path.c_str(), "r+b" );
+#endif
+    if ( memFile )
+        {
+        size_t result = fread( memory, 1, memorySize, memFile );
+        fclose( memFile );
+        if ( 0 == result ) return 1;
+        }
+    return 0;
+}
+
+} // namespace
+
+bool MakeSafeRecipePath( const char* fileName, std::string& path )
+{
+    path.clear();
+    if ( nullptr == fileName || '\0' == fileName[ 0 ] )
+        {
+        RejectRecipeFileName( "the name is empty" );
+        return false;
+        }
+    const std::string name{ fileName };
+    if ( std::string::npos != name.find_first_of( "/\\:" ) )
+        {
+        RejectRecipeFileName(
+            "the name contains a path separator or a drive" );
+        return false;
+        }
+    if ( std::string::npos != name.find( ".." ) )
+        {
+        RejectRecipeFileName(
+            "the name contains a parent directory traversal" );
+        return false;
+        }
+    if ( name == "." )
+        {
+        RejectRecipeFileName(
+            "the name refers to the directory itself" );
+        return false;
+        }
+#ifdef _WIN32
+    // Windows resolves reserved device names to devices,
+    // not files, even with an extension, so a plain-looking
+    // leaf still leaves the file system.
+    if ( IsReservedWindowsDeviceName( name ) )
+        {
+        RejectRecipeFileName(
+            "the name is a reserved Windows device name" );
+        return false;
+        }
+#endif // _WIN32
+#ifdef PAC_PLCNEXT
+    const char* rootText{ "/opt/main/" };
+#else
+    const char* rootText{ "" };
+#endif // PAC_PLCNEXT
+    // Rebuild the path from the last component only, then
+    // normalize it, so that no directory component of the
+    // external name can reach the file system calls.
+    const std::filesystem::path leaf{
+        std::filesystem::path{ name }.filename().lexically_normal() };
+    if ( leaf.empty() || leaf.string() != name )
+        {
+        RejectRecipeFileName(
+            "the name is not a plain file name" );
+        return false;
+        }
+    const std::filesystem::path rootPath{
+        std::filesystem::path{ rootText }.lexically_normal() };
+    const std::filesystem::path rootBase{ rootPath.empty()
+        ? std::filesystem::path{ "." } : rootPath };
+    const std::filesystem::path composedPath{
+        ( rootBase / leaf ).lexically_normal() };
+    if ( !IsInsideRoot( rootBase, composedPath ) )
+        {
+        RejectRecipeFileName(
+            "the resulting path escapes the recipe root" );
+        return false;
+        }
+    std::error_code sec;
+    const bool leaf_is_link{ std::filesystem::is_symlink(
+        composedPath, sec ) };
+    // Only the missing leaf of a new save is an expected
+    // inspection miss; any other error leaves the symlink
+    // check inconclusive, so the name is refused instead
+    // of being opened through a link that escaped notice.
+    if ( sec
+        && std::errc::no_such_file_or_directory != sec )
+        {
+        RejectRecipeFileName(
+            "the symbolic link check failed" );
+        return false;
+        }
+    if ( leaf_is_link )
+        {
+        RejectRecipeFileName( "the name is a symbolic link" );
+        return false;
+        }
+    path = composedPath.generic_string();
+    return true;
+}
+
+bool IsReservedWindowsDeviceName( const std::string& fileName )
+{
+    static const char* const reserved_names[]
+        { "con", "prn", "aux", "nul",
+          "com1", "com2", "com3", "com4", "com5",
+          "com6", "com7", "com8", "com9",
+          "lpt1", "lpt2", "lpt3", "lpt4", "lpt5",
+          "lpt6", "lpt7", "lpt8", "lpt9" };
+    std::string base{ fileName.substr( 0, fileName.find( '.' ) ) };
+    while ( !base.empty()
+        && ( ' ' == base.back() || '.' == base.back() ) )
+        {
+        base.pop_back();
+        }
+    for ( char& c : base )
+        {
+        c = static_cast< char >(
+            std::tolower( static_cast< unsigned char >( c ) ) );
+        }
+    for ( const char* reserved : reserved_names )
+        {
+        if ( base == reserved )
+            {
+            return true;
+            }
+        }
+    return false;
+}
 
 int TRecipeManager::startRecipeBlock = 0;
 
@@ -34,7 +317,10 @@ TRecipeManager::TRecipeManager( int lineNo ): lineNo(lineNo),
     defaultfilename = new char[20];
     sprintf(defaultfilename, "line%drec.bin", lineNo);
     recipeMemorySize = blocksPerRecipe * BLOCK_SIZE * recipePerLine;
-    recipeMemory = new unsigned char[recipeMemorySize];
+    // Value-initialize the image: a default file rejected by
+    // MakeSafeRecipePath leaves it untouched, and the recipe
+    // name reads below must not see uninitialized memory.
+    recipeMemory = new unsigned char[recipeMemorySize]{};
     LoadFromFile(defaultfilename);
     lastEvalTime = get_millisec();
     currentRecipeName = new char[recipeNameLength * UNICODE_MULTIPLIER + 1];
@@ -602,49 +888,14 @@ int TRecipeManager::SaveToFile( const char* filename )
 #ifdef DEBUG
     printf( "Saving recipes to file %s\n", filename );
 #endif // DEBUG
-    FILE* memFile = nullptr;
-    char fname[ 50 ];
-#ifdef PAC_PLCNEXT
-    sprintf( fname, "/opt/main/%s", filename );
-#else
-    sprintf( fname, "%s", filename );
-#endif // PAC_PLCNEXT
-    memFile = fopen( fname, "r+b" );
-    if ( nullptr == memFile )
-        {
-        memFile = fopen( fname, "w+b" );
-        }
-    if ( memFile )
-        {
-        fseek( memFile, 0, SEEK_SET );
-        fwrite( recipeMemory, 1, recipeMemorySize, memFile );
-        fclose( memFile );
-#ifdef PAC_PLCNEXT
-        std::string syscommand = "chmod 777 "s + fname;
-        system( syscommand.c_str() );
-#endif
-        }
-    return 0;
+    return SaveRecipeMemoryToFile( recipeMemory, recipeMemorySize,
+        filename );
     }
 
 int TRecipeManager::LoadFromFile( const char* filename )
     {
-    FILE* memFile = nullptr;
-    char fname[50];
-#ifdef PAC_PLCNEXT
-    sprintf(fname, "/opt/main/%s", filename);
-#else
-    sprintf( fname, "./%s", filename );
-#endif // PAC_PLCNEXT
-    memset(recipeMemory, 0, recipeMemorySize);
-    memFile = fopen(fname, "r+b");
-    if (memFile)
-        {
-        size_t result = fread(recipeMemory, 1, recipeMemorySize, memFile);
-        fclose(memFile);
-        if (0 == result) return 1;
-        }
-    return 0;
+    return LoadRecipeMemoryFromFile( recipeMemory,
+        recipeMemorySize, filename );
     }
 
 
@@ -669,7 +920,10 @@ recipeStartAddr(0L)
     defaultfilename = new char[20];
     sprintf(defaultfilename, "medium%drec.bin", mType);
     recipeMemorySize = blocksPerRecipe * BLOCK_SIZE * recipePerLine;
-    recipeMemory = new unsigned char[recipeMemorySize];
+    // Value-initialize the image: a default file rejected by
+    // MakeSafeRecipePath leaves it untouched, and the recipe
+    // name reads below must not see uninitialized memory.
+    recipeMemory = new unsigned char[recipeMemorySize]{};
     LoadFromFile(defaultfilename);
     lastEvalTime = get_millisec();
     currentRecipeName = new char[recipeNameLength * UNICODE_MULTIPLIER ];
@@ -999,52 +1253,17 @@ int TMediumRecipeManager::WriteMem( unsigned long startaddr,
     return 0;
     }
 
-int TMediumRecipeManager::SaveToFile( const char* filename )
+int TMediumRecipeManager::SaveToFile( const char* name )
     {
 #ifdef DEBUG
-    printf( "Saving recipes to file %s\n", filename );
+    printf( "Saving recipes to file %s\n", name );
 #endif // DEBUG
-    FILE* memFile = nullptr;
-    char fname[ 50 ];
-#ifdef PAC_PLCNEXT
-    sprintf( fname, "/opt/main/%s", filename );
-#else
-    sprintf( fname, "%s", filename );
-#endif // PAC_PLCNEXT
-    memFile = fopen( fname, "r+b" );
-    if ( nullptr == memFile )
-        {
-        memFile = fopen( fname, "w+b" );
-        }
-    if ( memFile )
-        {
-        fseek( memFile, 0, SEEK_SET );
-        fwrite( recipeMemory, 1, recipeMemorySize, memFile );
-        fclose( memFile );
-#ifdef PAC_PLCNEXT
-        std::string syscommand = "chmod 777 "s + fname;
-        system( syscommand.c_str() );
-#endif
-        }
-    return 0;
+    return SaveRecipeMemoryToFile( recipeMemory, recipeMemorySize,
+        name );
     }
 
-int TMediumRecipeManager::LoadFromFile(const char* filename)
+int TMediumRecipeManager::LoadFromFile( const char* name )
 {
-    FILE* memFile = nullptr;
-    char fname[50];
-    memset(recipeMemory, 0, recipeMemorySize);
-#ifdef PAC_PLCNEXT
-    sprintf(fname, "/opt/main/%s", filename);
-#else
-    sprintf(fname, "%s", filename);
-#endif // PAC_PLCNEXT
-    memFile = fopen(fname, "r+b");
-    if (memFile)
-    {
-        size_t result = fread(recipeMemory, 1, recipeMemorySize, memFile);
-        fclose(memFile);
-        if (0 == result) return 1;
-    }
-    return 0;
+    return LoadRecipeMemoryFromFile( recipeMemory,
+        recipeMemorySize, name );
 }
