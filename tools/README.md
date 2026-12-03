@@ -198,6 +198,61 @@ ssh -i %USERPROFILE%\.ssh\axcf_ed25519 -o BatchMode=yes admin@192.0.2.10 date
 в `bin\install\AXCF2000EA_26.0.4.13\<конфигурация>\app`. Установка —
 WBM → `System → App management` → `Install`.
 
+## Сборка и упаковка на Linux и в WSL
+
+Режим `local` собирает пакет без контроллера. Нужны Linux (WSL2
+подходит), `mksquashfs` из `squashfs-tools`, `tar`, `sha256sum`
+и каталог PLCnext SDK с sysroot `cortexa53-crypto-pxc-linux`.
+
+```sh
+sudo apt-get install -y squashfs-tools
+```
+
+### WSL2 с бинарником из Windows-сборки
+
+```sh
+IOL_MODE=local \
+IOL_SDK=/mnt/c/CLI/sdks/AXCF2000EA/2026.0 \
+IOL_WORK=$HOME/acf-work/ptusamain-26.11.11 \
+sh tools/mkapp-pac.sh \
+  /mnt/p/ptusa_main/bin/build/AXCF2000-Acf/Release/ptusa_main 26.11.11
+```
+
+Каталог `IOL_WORK` держится вне `/mnt`: на DrvFs `chmod` может
+не примениться, а образу нужны права `755` на бинарник и загрузчик.
+Для Debug-пакета добавляются `IOL_NAME=ptusamain_debug` и
+`IOL_EXEC_ARGS='-d main.plua'`.
+
+### Linux: сборка и упаковка
+
+```sh
+cmake --preset build-linux-AXCF2000-2026-LTS-Release
+cmake --build --preset build-linux-AXCF2000-2026-LTS-Release \
+  --target ptusa_main
+IOL_MODE=local IOL_SDK=/opt/pxc/sdks/AXCF2000EA/2026.0 \
+  cmake --build bin/build/AXCF2000EA_2026.0 --target acf_package
+```
+
+Цель `acf_package` передаёт версию и имя из CMake, поэтому `-DVERSION`
+не нужен. Пресеты `…-Acf-*` доступны только на Windows; цели
+`acf_package` и `install_app` объявлены в любом сценарии.
+
+Результат проверяется распаковкой:
+`unsquashfs -l bin/apps/<имя>-<версия>.app`.
+
+### Что менять и где
+
+| Что | Где |
+|---|---|
+| версия программы и пакета | `CMakeLists.txt`, `project(ptusa_main VERSION …)` |
+| только версия пакета | `-DPTUSA_APP_VERSION=…` при конфигурации |
+| имя пакета | `PTUSA_APP_NAME` в пресетах `…-Acf-*` |
+| путь к SDK в Windows | пресет `ACF-default` в `CMakePresets.json` |
+| путь к SDK в Linux и WSL | переменная `IOL_SDK` |
+| идентификатор приложения | `tools/mkapp-pac.sh`, значение по умолчанию |
+| аргументы запуска | `PTUSA_APP_EXEC_ARGS` в пресете |
+| адрес и ключ контроллера | `tools\local-settings.cmake`, не в git |
+
 ## Адрес контроллера
 
 Адрес контроллера и ключ меняются перед каждым запуском цели
