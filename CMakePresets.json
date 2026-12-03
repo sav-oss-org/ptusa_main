@@ -227,7 +227,6 @@
       "binaryDir": "${sourceDir}/bin/build/AXCF2000-Acf-linux",
       "cacheVariables": {
         "ARP_DEVICE": "",
-        "BUILD_TESTING": "OFF",
         "CMAKE_INTERPROCEDURAL_OPTIMIZATION": "OFF",
         "LUASQL_DRIVERS": "none",
         "PTUSA_APP_NAME": "ptusamain",
@@ -297,7 +296,6 @@
         },
         "CMAKE_MAKE_PROGRAM": "c:/CLI/sdks/AXCF2000EA/2026.0/sysroots/x86_64-w64-mingw32/usr/bin/make.exe",
         "CMAKE_INTERPROCEDURAL_OPTIMIZATION": "OFF",
-        "BUILD_TESTING": "OFF",
         "LUASQL_DRIVERS": "none",
         "PTUSA_ACF_DEVICE": "AXCF2000EA",
         "PTUSA_ACF_DEVICE_VERSION": "26.0.4.13"

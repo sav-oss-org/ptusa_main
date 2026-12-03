@@ -81,10 +81,9 @@ set(gtest_hide_internal_symbols ON CACHE BOOL "" FORCE)
 add_subdirectory(deps/googletest EXCLUDE_FROM_ALL)
 set(BUILD_SHARED_LIBS ON)
 
-if(BUILD_TESTING)
-    # subhook поддерживает только x86, поэтому нужен лишь тестам.
-    add_subdirectory(deps/subhook EXCLUDE_FROM_ALL)
-endif()
+# subhook поддерживает только x86, поэтому нужен лишь тестам;
+# EXCLUDE_FROM_ALL не даёт собирать его в ACF-сборках.
+add_subdirectory(deps/subhook EXCLUDE_FROM_ALL)
 
 # Google Benchmark configuration.
 if(NOT MINGW)
