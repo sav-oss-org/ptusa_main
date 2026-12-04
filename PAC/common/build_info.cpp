@@ -3,25 +3,10 @@
 #include <string>
 
 #include "build_info_data.h"
-#include "version_info.h"
-
-namespace
-{
-std::string MakeBuildID()
-    {
-    std::string id { PRODUCT_VERSION_FULL_STR "+" PTUSA_GIT_SHA };
-    if ( PTUSA_GIT_DIRTY )
-        {
-        id += "-dirty";
-        }
-    return id;
-    }
-}
 
 const char* build_info::GetBuildID()
     {
-    static const std::string id { MakeBuildID() };
-    return id.c_str();
+    return PTUSA_BUILD_ID;
     }
 
 std::string build_info::GetVersionText()
@@ -51,6 +36,11 @@ const char* build_info::GetInfoURL()
 const char* build_info::GetGitSHA()
     {
     return PTUSA_GIT_SHA;
+    }
+
+const char* build_info::GetGitTag()
+    {
+    return PTUSA_GIT_TAG;
     }
 
 bool build_info::IsDirtyBuild()
