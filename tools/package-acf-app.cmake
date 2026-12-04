@@ -70,6 +70,10 @@ if(NOT DEFINED BUILD_DIR OR BUILD_DIR STREQUAL "")
 endif()
 if(NOT DEFINED BINARY OR BINARY STREQUAL "")
     set(BINARY "${BUILD_DIR}/${CFG}/ptusa_main")
+    # На Windows-хосте выходной файл создаётся с суффиксом .exe.
+    if(NOT EXISTS "${BINARY}" AND EXISTS "${BINARY}.exe")
+        set(BINARY "${BINARY}.exe")
+    endif()
 endif()
 
 if(NOT DEFINED SDK OR SDK STREQUAL "")

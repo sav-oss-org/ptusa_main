@@ -10,7 +10,7 @@ rem     tools\package-acf-app.cmd Debug
 rem     tools\package-acf-app.cmd Debug "" "-d main.plua"
 rem     tools\package-acf-app.cmd Release "" "" 192.0.2.10
 rem
-rem Версия по умолчанию берётся из версии программы: 2026.11.11.0
+rem Версия по умолчанию берётся из версии программы: 2026.11.11.1
 rem даёт пакет 26.11.11. Имя Debug-пакета — ptusamain_debug.
 rem
 rem Адрес контроллера: если не задан аргументом, берётся из

@@ -519,7 +519,7 @@ add_custom_target(install_app
 #Запуск: cmake --build <каталог сборки> --target acf_package
 #В Visual Studio — цель "acf_package" в CMake Targets View.
 #Версия пакета ACF: по умолчанию из версии программы.
-#Например, версия программы 2026.11.11.0 даёт пакет 26.11.11.
+#Например, версия программы 2026.11.11.1 даёт пакет 26.11.11.
 #Переопределение: -DPTUSA_APP_VERSION=...
 if(PROJECT_VERSION_MAJOR GREATER_EQUAL 2000)
     math(EXPR _PTUSA_APP_YEAR "${PROJECT_VERSION_MAJOR} - 2000")
