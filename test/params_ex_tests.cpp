@@ -8,6 +8,7 @@
 #endif
 
 #include <random>
+#include <memory>
 
 #ifdef WIN_OS
 #include <process.h>
@@ -305,12 +306,37 @@ TEST( SRAM, get_directory )
 
     SRAM sram( "subdir/test_sram5.bin", DATA_SIZE );
 
-    // Путь хранится в абсолютном виде, поэтому каталог хранения файла данных
-    // не зависит от текущего каталога процесса.
+    // Каталог хранения возвращается в абсолютном виде: относительный
+    // путь разрешается относительно текущего каталога процесса.
     EXPECT_EQ( std::filesystem::current_path() / "subdir",
         sram.get_directory() );
 
     std::filesystem::remove( sram.get_directory() );
+    }
+
+TEST( SRAM, relative_path_follows_current_directory )
+    {
+    // Регрессия #1689: SRAM, сконструированный в изолированном каталоге
+    // теста, должен оставаться рабочим и после удаления этого каталога.
+    // Относительный путь разрешается при каждом обращении, поэтому
+    // сохранение не привязывается к несуществующему каталогу TempCwd.
+    std::unique_ptr< SRAM > sram;
+
+    {
+    TempCwd cwd { "SRAM.relative_path_follows_current_directory" };
+
+    sram = std::make_unique< SRAM >( "test_sram10.bin", DATA_SIZE );
+    EXPECT_EQ( 0, sram->safe_save() );
+    EXPECT_TRUE( std::filesystem::exists( "test_sram10.bin" ) );
+    }
+
+    // Каталог TempCwd удален; сохранение должно пройти в текущий
+    // каталог без ошибки.
+    EXPECT_EQ( 0, sram->safe_save() );
+    EXPECT_TRUE( std::filesystem::exists( "test_sram10.bin" ) );
+
+    std::filesystem::remove( "test_sram10.bin" );
+    std::filesystem::remove( "test_sram10.bin.tmp" );
     }
 
 TEST( SRAM, storage_directory_created )
