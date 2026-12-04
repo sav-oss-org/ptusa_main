@@ -170,6 +170,9 @@ foreach(candidate "C:/Program Files/Git/bin/sh.exe"
     endif()
 endforeach()
 if(SH STREQUAL "")
+    # find_program не выполняет поиск, если переменная
+    # уже определена, даже пустым значением.
+    unset(SH)
     find_program(SH NAMES sh.exe sh)
 endif()
 if(SH STREQUAL "" OR NOT EXISTS "${SH}")
