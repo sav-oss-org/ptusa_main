@@ -85,6 +85,8 @@ set(gtest_hide_internal_symbols ON CACHE BOOL "" FORCE)
 add_subdirectory(deps/googletest EXCLUDE_FROM_ALL)
 set(BUILD_SHARED_LIBS ON)
 
+# subhook поддерживает только x86, поэтому нужен лишь тестам;
+# EXCLUDE_FROM_ALL не даёт собирать его в ACF-сборках.
 add_subdirectory(deps/subhook EXCLUDE_FROM_ALL)
 
 # Google Benchmark configuration.
@@ -272,7 +274,12 @@ if(NOT ARP_DEVICE)
     add_dependencies(libptusa_main lua)
 endif()
 
-add_dependencies(lua lfs luasystem term_core luassert_copy luasql_odbc)
+# В кросс-сборке драйвер ODBC не собирается (нет sql.h), цель может отсутствовать.
+if(TARGET luasql_odbc)
+    add_dependencies(lua lfs luasystem term_core luassert_copy luasql_odbc)
+else()
+    add_dependencies(lua lfs luasystem term_core luassert_copy)
+endif()
 
 if(MSVC)
     set_property(TARGET libptusa_main PROPERTY VS_DEBUGGER_COMMAND "lua.exe")
@@ -452,6 +459,7 @@ elseif (LINUX)
 endif()
 
 ###############################################################################
+#Установка библиотеки PLCnext Engineer под устройство.
 if(ARP_DEVICE)
     string(REGEX REPLACE "^.*\\(([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+).*$" "\\1" _ARP_SHORT_DEVICE_VERSION ${ARP_DEVICE_VERSION})
     install(TARGETS ${PROJECT_NAME} libptusa_main PtusaPLCnextEngineer
@@ -474,6 +482,110 @@ else()
     install(TARGETS ${PROJECT_NAME} libptusa_main
         LIBRARY DESTINATION $<CONFIG>
         RUNTIME DESTINATION $<CONFIG>)
+endif()
+
+###############################################################################
+#Приложение ACF: цели упаковки *.app. Сборка приложения не требует
+#генерации проекта PLCnext Engineer, поэтому блок не зависит от ARP_DEVICE.
+set(PTUSA_ACF_DEVICE "AXCF2000EA" CACHE STRING
+    "Устройство для каталога установки приложения ACF")
+set(PTUSA_ACF_DEVICE_VERSION "26.0.4.13" CACHE STRING
+    "Версия SDK для каталога установки приложения ACF")
+set(_PTUSA_ACF_DIR "${PTUSA_ACF_DEVICE}_${PTUSA_ACF_DEVICE_VERSION}")
+
+#Готовые пакеты приложений ACF (*.app) кладутся в bin/apps и попадают
+#в установочный каталог рядом с бинарниками (app/).
+if(EXISTS "${CMAKE_SOURCE_DIR}/bin/apps")
+    install(DIRECTORY "${CMAKE_SOURCE_DIR}/bin/apps/"
+        DESTINATION ${_PTUSA_ACF_DIR}/$<CONFIG>/app
+        FILES_MATCHING PATTERN "*.app")
+endif()
+
+#Копирование только готовых *.app в установочный каталог — без сборки
+#остальных целей (полезно, когда пакет собран отдельно, на контроллере):
+#    cmake --build bin/build/AXCF2000-Acf --target install_app
+add_custom_target(install_app
+    COMMAND ${CMAKE_COMMAND} -E make_directory
+        "${CMAKE_SOURCE_DIR}/bin/install/${_PTUSA_ACF_DIR}/${CMAKE_BUILD_TYPE}/app"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_SOURCE_DIR}/bin/apps"
+        "${CMAKE_SOURCE_DIR}/bin/install/${_PTUSA_ACF_DIR}/${CMAKE_BUILD_TYPE}/app"
+    COMMENT "Копирование готовых *.app в bin/install/"
+    VERBATIM)
+
+#Упаковка приложения ACF: образ и *.app собираются на контроллере
+#(tools/mkapp-pac.sh), затем пакет раскладывается в
+#bin/apps и bin/install/<устройство>/<конфигурация>/app.
+#Запуск: cmake --build <каталог сборки> --target acf_package
+#В Visual Studio — цель "acf_package" в CMake Targets View.
+#Версия пакета ACF: по умолчанию из версии программы.
+#Например, версия программы 2026.11.11.1 даёт пакет 26.11.11.
+#Переопределение: -DPTUSA_APP_VERSION=...
+if(PROJECT_VERSION_MAJOR GREATER_EQUAL 2000)
+    math(EXPR _PTUSA_APP_YEAR "${PROJECT_VERSION_MAJOR} - 2000")
+else()
+    set(_PTUSA_APP_YEAR "${PROJECT_VERSION_MAJOR}")
+endif()
+set(_PTUSA_APP_VERSION_DEFAULT
+    "${_PTUSA_APP_YEAR}.${PROJECT_VERSION_MINOR}.${PROJECT_VERSION_PATCH}")
+#При смене версии программы вычисленное значение обновляется в кэше
+#само; значение, заданное вручную, сохраняется.
+if(DEFINED PTUSA_APP_VERSION AND NOT PTUSA_APP_VERSION STREQUAL ""
+        AND DEFINED _PTUSA_APP_VERSION_PREV
+        AND PTUSA_APP_VERSION STREQUAL _PTUSA_APP_VERSION_PREV)
+    set(PTUSA_APP_VERSION "${_PTUSA_APP_VERSION_DEFAULT}" CACHE STRING
+        "Версия приложения ACF (*.app)" FORCE)
+else()
+    set(PTUSA_APP_VERSION "${_PTUSA_APP_VERSION_DEFAULT}" CACHE STRING
+        "Версия приложения ACF (*.app)")
+endif()
+set(_PTUSA_APP_VERSION_PREV "${_PTUSA_APP_VERSION_DEFAULT}" CACHE INTERNAL
+    "Версия приложения ACF из версии программы")
+#Имя приложения: у Debug-сборки суффикс _debug, чтобы различались
+#файлы пакетов, образы и тома данных.
+set(PTUSA_APP_NAME "ptusamain" CACHE STRING "Имя приложения ACF (*.app)")
+set(PTUSA_APP_EXEC_ARGS "main.plua" CACHE STRING "Exec= в quadlet (например '-d main.plua')")
+set(PTUSA_APP_HOST "" CACHE STRING "Адрес контроллера для упаковки (пусто = tools/local-settings.cmake или IOL_HOST)")
+set(PTUSA_APP_SSH_KEY "" CACHE STRING "Ключ PuTTY для упаковки (пусто = tools/local-settings.cmake или IOL_SSH_KEY)")
+#Режим упаковки: пусто — remote, local — сборка пакета на Linux.
+set(PTUSA_ACF_MODE "" CACHE STRING "Режим упаковки ACF (пусто = remote, local — Linux)")
+#Каталог PLCnext SDK для режимов local и remote; пусто — из окружения.
+set(PTUSA_ACF_SDK "$ENV{PLCNEXT_SDK_ROOT}" CACHE STRING "Каталог PLCnext SDK (пусто = из окружения)")
+
+add_custom_target(acf_package
+    COMMAND ${CMAKE_COMMAND}
+        "-DCFG=$<CONFIG>"
+        "-DNAME=${PTUSA_APP_NAME}"
+        "-DVERSION=${PTUSA_APP_VERSION}"
+        "-DEXEC_ARGS=${PTUSA_APP_EXEC_ARGS}"
+        "-DHOST=${PTUSA_APP_HOST}"
+        "-DKEY=${PTUSA_APP_SSH_KEY}"
+        "-DMODE=${PTUSA_ACF_MODE}"
+        "-DSDK=${PTUSA_ACF_SDK}"
+        "-DDEVICE_DIR=${_PTUSA_ACF_DIR}"
+        "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
+        -P "${CMAKE_SOURCE_DIR}/tools/package-acf-app.cmake"
+    COMMENT "Сборка *.app на контроллере и раскладка в bin/install"
+    VERBATIM)
+
+option(PTUSA_ACF_PACKAGE_AFTER_BUILD
+    "Упаковывать *.app после каждой сборки ptusa_main" OFF)
+if(PTUSA_ACF_PACKAGE_AFTER_BUILD)
+    add_custom_command(TARGET ptusa_main POST_BUILD
+        COMMAND ${CMAKE_COMMAND}
+            "-DCFG=$<CONFIG>"
+            "-DNAME=${PTUSA_APP_NAME}"
+            "-DVERSION=${PTUSA_APP_VERSION}"
+            "-DEXEC_ARGS=${PTUSA_APP_EXEC_ARGS}"
+            "-DHOST=${PTUSA_APP_HOST}"
+            "-DKEY=${PTUSA_APP_SSH_KEY}"
+            "-DMODE=${PTUSA_ACF_MODE}"
+            "-DSDK=${PTUSA_ACF_SDK}"
+            "-DDEVICE_DIR=${_PTUSA_ACF_DIR}"
+            "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
+            -P "${CMAKE_SOURCE_DIR}/tools/package-acf-app.cmake"
+        COMMENT "Упаковка *.app после сборки (PTUSA_ACF_PACKAGE_AFTER_BUILD=ON)"
+        VERBATIM)
 endif()
 
 enable_testing()
@@ -514,6 +626,95 @@ else()
       --extra_paths arg  Extra paths \(default: \./dairy-sys\)
       --sleep_time arg   Sleep time, ms \(default: 2\)
 ]] )
+endif()
+
+#Проверка формата пакета ACF без контроллера.
+#Режим check пишет квадлет и манифест и сверяет поля.
+#Отрицательные тесты ловят версию выше 255, идентификатор
+#короче 14 цифр и секрет в строке Exec=.
+#У каждого теста свой каталог IOL_WORK: упаковщик удаляет
+#рабочий каталог, поэтому параллельный ctest -j не делит
+#один путь между тестами.
+if(UNIX)
+    add_test(NAME acf_package_dry_run
+        COMMAND ${CMAKE_COMMAND} -E env
+            IOL_MODE=check
+            IOL_DRYRUN=1
+            "IOL_TARGET=AXC F 2000 EA"
+            IOL_FIRMWARE=26.0.0
+            IOL_PROJECT_DIR=/home/admin/main
+            "IOL_WORK=${CMAKE_BINARY_DIR}/acf_test/dry_run"
+            ${CMAKE_COMMAND}
+            -DMODE=check
+            "-DCFG=$<CONFIG>"
+            -DVERSION=1.2.3
+            "-DBINARY=$<TARGET_FILE:${PROJECT_NAME}>"
+            -DIDENTIFIER=10000000000001
+            -DEXEC_ARGS=main.plua
+            "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
+            -P "${CMAKE_SOURCE_DIR}/tools/package-acf-app.cmake")
+    set_tests_properties(acf_package_dry_run PROPERTIES
+        PASS_REGULAR_EXPRESSION "ACF_CHECK_OK")
+
+    add_test(NAME acf_package_bad_version
+        COMMAND ${CMAKE_COMMAND} -E env
+            IOL_MODE=check
+            IOL_DRYRUN=1
+            "IOL_TARGET=AXC F 2000 EA"
+            IOL_FIRMWARE=26.0.0
+            IOL_PROJECT_DIR=/home/admin/main
+            "IOL_WORK=${CMAKE_BINARY_DIR}/acf_test/bad_version"
+            ${CMAKE_COMMAND}
+            -DMODE=check
+            "-DCFG=$<CONFIG>"
+            -DVERSION=1.2.300
+            "-DBINARY=$<TARGET_FILE:${PROJECT_NAME}>"
+            -DIDENTIFIER=10000000000001
+            -DEXEC_ARGS=main.plua
+            "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
+            -P "${CMAKE_SOURCE_DIR}/tools/package-acf-app.cmake")
+    set_tests_properties(acf_package_bad_version PROPERTIES
+        PASS_REGULAR_EXPRESSION "<= 255")
+
+    add_test(NAME acf_package_bad_identifier
+        COMMAND ${CMAKE_COMMAND} -E env
+            IOL_MODE=check
+            IOL_DRYRUN=1
+            "IOL_TARGET=AXC F 2000 EA"
+            IOL_FIRMWARE=26.0.0
+            IOL_PROJECT_DIR=/home/admin/main
+            "IOL_WORK=${CMAKE_BINARY_DIR}/acf_test/bad_identifier"
+            ${CMAKE_COMMAND}
+            -DMODE=check
+            "-DCFG=$<CONFIG>"
+            -DVERSION=1.2.3
+            "-DBINARY=$<TARGET_FILE:${PROJECT_NAME}>"
+            -DIDENTIFIER=12345
+            -DEXEC_ARGS=main.plua
+            "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
+            -P "${CMAKE_SOURCE_DIR}/tools/package-acf-app.cmake")
+    set_tests_properties(acf_package_bad_identifier PROPERTIES
+        PASS_REGULAR_EXPRESSION "ACF_CHECK_FAIL_IDENTIFIER")
+
+    add_test(NAME acf_package_secret_exec
+        COMMAND ${CMAKE_COMMAND} -E env
+            IOL_MODE=check
+            IOL_DRYRUN=1
+            "IOL_TARGET=AXC F 2000 EA"
+            IOL_FIRMWARE=26.0.0
+            IOL_PROJECT_DIR=/home/admin/main
+            "IOL_WORK=${CMAKE_BINARY_DIR}/acf_test/secret_exec"
+            ${CMAKE_COMMAND}
+            -DMODE=check
+            "-DCFG=$<CONFIG>"
+            -DVERSION=1.2.3
+            "-DBINARY=$<TARGET_FILE:${PROJECT_NAME}>"
+            -DIDENTIFIER=10000000000001
+            "-DEXEC_ARGS=-password x"
+            "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
+            -P "${CMAKE_SOURCE_DIR}/tools/package-acf-app.cmake")
+    set_tests_properties(acf_package_secret_exec PROPERTIES
+        PASS_REGULAR_EXPRESSION "ACF_CHECK_FAIL_SECRET")
 endif()
 
 # Общие пути в Lua package.path
