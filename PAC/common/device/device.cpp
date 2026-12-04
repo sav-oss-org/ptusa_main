@@ -1919,22 +1919,10 @@ void DI1::direct_off()
 //-----------------------------------------------------------------------------
 void DI1::evaluate_io()
     {
-    if ( auto dt = static_cast<u_int_4>( get_par( P_DT, 0 ) ); dt > 0 )
-        {
-        if ( current_state != get_DI( DI_INDEX ) )
-            {
-            if ( get_delta_millisec( state_change_time ) > dt )
-                {
-                current_state = get_DI( DI_INDEX );
-                state_change_time = get_millisec();
-                }
-            }
-        else
-            {
-            state_change_time = get_millisec();
-            }
-        }
-    else current_state = get_DI( DI_INDEX );
+    current_state = debounce_state( current_state,
+        get_DI( DI_INDEX ),
+        static_cast<u_int_4>( get_par( P_DT, 0 ) ),
+        state_change_time );
     }
 //-----------------------------------------------------------------------------
 int DI1::get_state() const
@@ -4305,12 +4293,31 @@ void virtual_device::direct_on()
 
 int virtual_device::get_state() const
     {
+    if ( is_di_virt() && get_par( P_DT, 0 ) > 0 )
+        {
+        return filtered_state;
+        }
+
     return state;
+    }
+
+void virtual_device::evaluate_io()
+    {
+    // Фильтр P_DT включен только у виртуального
+    // дискретного входа.
+    if ( !is_di_virt() )
+        {
+        return;
+        }
+
+    filtered_state = debounce_state( filtered_state, state,
+        static_cast<u_int_4>( get_par( P_DT, 0 ) ),
+        state_change_time );
     }
 
 bool virtual_device::is_active()
     {
-    bool ret = ((state == 0) ? false : true);
+    bool ret = ( ( get_state() == 0 ) ? false : true );
     return (level_logic_invert ? !ret : ret);
     }
 
@@ -4326,8 +4333,16 @@ void virtual_device::set_rt_par(unsigned int idx, float value)
 
 virtual_device::virtual_device( const char *dev_name,
     device::DEVICE_TYPE dev_type,
-    device::DEVICE_SUB_TYPE dev_sub_type ) : device (dev_name, dev_type, dev_sub_type, 0)
+    device::DEVICE_SUB_TYPE dev_sub_type ) : device (dev_name, dev_type,
+    dev_sub_type, ( device::DT_DI == dev_type
+        && device::DST_DI_VIRT == dev_sub_type )
+            ? ADDITIONAL_PARAMS_COUNT : 0 )
     {
+    if ( device::DT_DI == dev_type
+        && device::DST_DI_VIRT == dev_sub_type )
+        {
+        set_par_name( P_DT, 0, "P_DT" );
+        }
     }
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------

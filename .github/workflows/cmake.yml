@@ -249,6 +249,16 @@ jobs:
           }
 
         - {
+            name: "Ubuntu Latest GCC shuffle order",
+            os: ubuntu-latest,
+            cc: "gcc",
+            cxx: "g++",
+            targets: "main_test",
+            run_tests: "false",
+            shuffle_tests: "true"
+          }
+
+        - {
             name: "Ubuntu Latest AXCF2152 2024 LTS",
             artifact: "Linux-AXCF2152-2024.7z",
             os: ubuntu-latest,
@@ -707,7 +717,9 @@ jobs:
 
     # Install valgrind
     - name: Install valgrind on Linux
-      if: runner.os == 'Linux' && !matrix.config.preset
+      if: >-
+        runner.os == 'Linux' && !matrix.config.preset &&
+        matrix.config.shuffle_tests != 'true'
       shell: bash
       run: |
         sudo apt-get update
@@ -742,8 +754,10 @@ jobs:
           message("LUA_CPATH=\"$ENV{LUA_CPATH}\"")
         endif()
 
+        # The single-process shuffled pass has its own matrix
+        # entry, so keep it out of the parallel run here.
         execute_process(
-          COMMAND ctest -j ${N}
+          COMMAND ctest -j ${N} -E "^main_test\.shuffle_order"
           WORKING_DIRECTORY build
           RESULT_VARIABLE result
           OUTPUT_VARIABLE output
@@ -757,15 +771,43 @@ jobs:
           message(FATAL_ERROR "Running tests failed!")
         endif()
 
+    # The single-process shuffled pass runs in its own matrix
+    # entry: order dependencies (issue #1501) surface as a
+    # separate signal, and the serial pass no longer blocks the
+    # parallel ctest run of the regular suite.
+    - name: Run shuffled order pass
+      if: matrix.config.shuffle_tests == 'true'
+      shell: cmake -P {0}
+      run: |
+        execute_process(
+          COMMAND ctest -R "^main_test\.shuffle_order"
+            --output-on-failure
+          WORKING_DIRECTORY build
+          RESULT_VARIABLE result
+          OUTPUT_VARIABLE output
+          ERROR_VARIABLE output
+          ECHO_OUTPUT_VARIABLE ECHO_ERROR_VARIABLE
+        )
+        if (NOT result EQUAL 0)
+          string(REGEX MATCH "[0-9]+% tests.*[0-9.]+ sec.*$" test_results "${output}")
+          string(REPLACE "\n" "%0A" test_results "${test_results}")
+          message("::error::${test_results}")
+          message(FATAL_ERROR "Shuffled order run failed!")
+        endif()
+
     - name: Install lcov (Linux only)
-      if: runner.os == 'Linux' && !matrix.config.preset
+      if: >-
+        runner.os == 'Linux' && !matrix.config.preset &&
+        matrix.config.shuffle_tests != 'true'
       shell: bash
       run: |
         sudo apt-get update
         sudo apt-get install -y lcov
 
     - name: Create lcov report (Linux only)
-      if: runner.os == 'Linux' && !matrix.config.preset
+      if: >-
+        runner.os == 'Linux' && !matrix.config.preset &&
+        matrix.config.shuffle_tests != 'true'
       shell: bash
       run: |
         lcov --capture --directory . --ignore-errors mismatch,inconsistent --output-file coverage.info
@@ -773,7 +815,9 @@ jobs:
         lcov --list coverage.info --ignore-errors mismatch,inconsistent # debug info
 
     - name: Upload coverage to Codecov (Linux only)
-      if: runner.os == 'Linux' && !matrix.config.preset
+      if: >-
+        runner.os == 'Linux' && !matrix.config.preset &&
+        matrix.config.shuffle_tests != 'true'
       uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
       with:
         fail_ci_if_error: true
@@ -785,6 +829,7 @@ jobs:
       # merge queue ref (gh-readonly-queue/*), so skip queue runs.
       if: >-
         runner.os == 'Linux' && !matrix.config.preset &&
+        matrix.config.shuffle_tests != 'true' &&
         github.event_name != 'merge_group'
       uses: benchmark-action/github-action-benchmark@4322e5726e6334590d251fc4f92bec0efafc45dc # v1.22.2
       with:
@@ -803,19 +848,109 @@ jobs:
         alert-comment-cc-users: '@idzm'
 
     - name: Install Strip
+      if: matrix.config.artifact
       run: |
         cmake --install ${{ steps.cmake_build.outputs.build_dir || 'build'}} --prefix instdir --strip
 
     - name: Pack
+      if: matrix.config.artifact
       working-directory: instdir
       run: cmake -E tar cfv ../${{ matrix.config.artifact }} --format=7zip .
 
+    - name: Prepare artifact name
+      if: matrix.config.artifact
+      id: artifact_name
+      shell: cmake -P {0}
+      run: |
+        # Tie every uploaded archive to the checked-out commit so
+        # testers can tell PR builds apart (#1647). Official
+        # releases keep the plain names; the tag already pins the
+        # sources.
+        set(artifact "${{ matrix.config.artifact }}")
+        string(SUBSTRING "$ENV{GITHUB_SHA}" 0 8 sha8)
+        string(REGEX REPLACE "\.7z$" "" stem "${artifact}")
+        if("$ENV{GITHUB_EVENT_NAME}" STREQUAL "release")
+          set(name "${artifact}")
+        else()
+          set(name "${stem}-${sha8}.7z")
+        endif()
+        file(APPEND "$ENV{GITHUB_OUTPUT}" "name=${name}\n")
 
     - name: Upload
+      if: matrix.config.artifact
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
       with:
         path: ./${{ matrix.config.artifact }}
-        name: ${{ matrix.config.artifact }}
+        name: ${{ steps.artifact_name.outputs.name }}
+
+  memcheck:
+    name: Valgrind memcheck (Linux GCC)
+    needs: docs-only
+    if: >-
+      ${{
+        needs.docs-only.outputs.docs_only != 'true' &&
+        github.repository == 'sav-oss-org/ptusa_main' &&
+          (
+          github.event_name == 'push' ||
+          github.event_name == 'schedule' ||
+          github.event_name == 'merge_group' ||
+          github.event_name == 'workflow_dispatch' ||
+            (
+            github.event_name == 'pull_request_target' &&
+            github.event.pull_request.head.repo.full_name != github.repository &&
+              (
+              contains(github.event.pull_request.labels.*.name, 'safe to test') ||
+              github.event.pull_request.author_association == 'MEMBER' ||
+              github.event.pull_request.author_association == 'OWNER'
+              )
+            ) ||
+              (
+              github.event_name == 'pull_request' &&
+              github.event.pull_request.head.repo.full_name == github.repository
+              )
+          )
+      }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+    - name: Harden the runner (Audit all outbound calls)
+      uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+      with:
+        egress-policy: audit
+
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        # Trusted-author gating is in the job if; fetching the pull
+        # request head is deliberate so memcheck analyses the change.
+        # The fallback pins non-PR events (push, schedule,
+        # merge_group, workflow_dispatch) to the exact triggering
+        # commit instead of relying on the default ref of an empty
+        # input (same pattern as the other jobs).
+        ref: ${{ github.event.pull_request.head.sha || github.sha }}
+        submodules: 'recursive'
+        allow-unsafe-pr-checkout: 'true'
+
+    - name: Install valgrind and Linux build dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y unixodbc-dev valgrind yasm
+
+    - name: Configure with memcheck enabled
+      shell: bash
+      run: >
+        cmake -S . -B build
+        -D CMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }}
+        -D MEMORY_CHECK=ON
+
+    - name: Build main_test
+      shell: bash
+      run: cmake --build build --target main_test --parallel
+
+    - name: Run memcheck test
+      shell: bash
+      working-directory: build
+      run: ctest -R main_test_memcheck --output-on-failure
 
   # The ruleset also requires the codecov/patch commit status and the
   # three matrix build names plus the SonarCloud result. All of them
@@ -1002,7 +1137,7 @@ jobs:
             echo "falling back to GitHub generated notes"
           fi
           gh release create "$ver" --draft --target "$SHA" \
-            --title "ptusa_main $ver" \
+            --title "$ver" \
             --repo "$GITHUB_REPOSITORY" \
             "${notes_args[@]}" ||
             gh release view "$ver" --repo "$GITHUB_REPOSITORY" >/dev/null
