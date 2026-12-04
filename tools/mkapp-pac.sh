@@ -656,6 +656,14 @@ xscp() {
     eval "$SCP \"\$1\" \"\$2\""
 }
 
+# При сбое podman, mksquashfs, SSH или прерывании временные файлы
+# остались бы на контроллере, поэтому очистка выполняется при
+# любом выходе из скрипта.
+cleanup_remote() {
+    xssh "rm -rf /tmp/${NAME}-img /tmp/${NAME}-img.tar /tmp/${NAME}-app /tmp/${NAME}-meta /tmp/${NAME}-pack.sh /tmp/$NAME /tmp/$NAME.app" >/dev/null 2>&1
+}
+trap 'cleanup_remote' EXIT
+
 echo '1. Копирую программу и библиотеки на контроллер'
 # Остатки прошлой сборки удаляются до копирования файлов.
 xssh "rm -rf /tmp/${NAME}-img /tmp/${NAME}-img.tar /tmp/${NAME}-app /tmp/${NAME}-meta /tmp/${NAME}-pack.sh /tmp/$NAME /tmp/$NAME.app"
