@@ -42,6 +42,15 @@ VERSION=${2:-}
 PROJECT_DIR=${3:-${IOL_PROJECT_DIR:-/home/admin/main}}
 
 NAME=${IOL_NAME:-ptusamain}
+# Имя подставляется в quadlet, манифест и удалённые команды без
+# экранирования, поэтому разрешён только безопасный набор символов.
+case $NAME in
+    [!A-Za-z0-9]*|*[!A-Za-z0-9._-]*)
+        echo 'Недопустимое имя приложения IOL_NAME: первый символ -' >&2
+        echo 'латиница или цифра, далее также «.», «-», «_».' >&2
+        exit 1
+        ;;
+esac
 IDENTIFIER=${IOL_IDENTIFIER:-10000000000001}
 TARGET=${IOL_TARGET:-AXC F 2000 EA}
 FIRMWARE=${IOL_FIRMWARE:-26.0.0}
@@ -598,6 +607,21 @@ fi
 case $WORK in
     ''|/)
         echo 'Недопустимый рабочий каталог IOL_WORK.' >&2
+        exit 1
+        ;;
+esac
+# rm -rf от значений «.» или «..» удалил бы каталог проекта или его
+# предка, поэтому путь проверяется в физическом виде.
+work_abs=$(realpath -m -- "$WORK" 2>/dev/null) || work_abs=
+case $work_abs in
+    ''|/)
+        echo 'Не удаётся разрешить путь IOL_WORK.' >&2
+        exit 1
+        ;;
+esac
+case $(pwd -P)/ in
+    "$work_abs"/*)
+        echo 'IOL_WORK указывает на каталог проекта или его предка.' >&2
         exit 1
         ;;
 esac
