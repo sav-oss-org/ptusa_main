@@ -646,11 +646,21 @@ mkdir -p "$OUT"
 write_manifest '@IMAGE_ID@'
 check_package || exit 1
 
+# $SSH и $SCP — целые командные строки: внутри них допустимы
+# кавычки и пути с пробелами, поэтому раскрытие идёт через
+# eval. Символы $ и ` в самих строках также раскрываются.
+xssh() {
+    eval "$SSH \"\$1\""
+}
+xscp() {
+    eval "$SCP \"\$1\" \"\$2\""
+}
+
 echo '1. Копирую программу и библиотеки на контроллер'
 # Остатки прошлой сборки удаляются до копирования файлов.
-$SSH "rm -rf /tmp/${NAME}-img /tmp/${NAME}-img.tar /tmp/${NAME}-app /tmp/${NAME}-meta /tmp/${NAME}-pack.sh /tmp/$NAME /tmp/$NAME.app"
-$SSH "mkdir -p /tmp/${NAME}-meta"
-$SCP "$BINARY" "$HOST:/tmp/$NAME"
+xssh "rm -rf /tmp/${NAME}-img /tmp/${NAME}-img.tar /tmp/${NAME}-app /tmp/${NAME}-meta /tmp/${NAME}-pack.sh /tmp/$NAME /tmp/$NAME.app"
+xssh "mkdir -p /tmp/${NAME}-meta"
+xscp "$BINARY" "$HOST:/tmp/$NAME"
 for remote_lib in ld-linux-aarch64.so.1 libc.so.6 libm.so.6 \
         libstdc++.so.6 libgcc_s.so.1; do
     remote_path=
@@ -668,11 +678,11 @@ for remote_lib in ld-linux-aarch64.so.1 libc.so.6 libm.so.6 \
         echo '   нет библиотеки: '"$remote_lib"'.' >&2
         exit 1
     fi
-    $SCP "$remote_path" "$HOST:/tmp/$remote_lib" >/dev/null
+    xscp "$remote_path" "$HOST:/tmp/$remote_lib" >/dev/null
 done
-$SCP "$WORK/app/$NAME.container" \
+xscp "$WORK/app/$NAME.container" \
     "$HOST:/tmp/${NAME}-meta/$NAME.container" >/dev/null
-$SCP "$WORK/app/app_info.json" \
+xscp "$WORK/app/app_info.json" \
     "$HOST:/tmp/${NAME}-meta/app_info.json" >/dev/null
 
 echo '2. Собираю образ и пакет на контроллере'
@@ -749,11 +759,11 @@ mksquashfs /tmp/${NAME}-app /tmp/$NAME.app \
 ls -la /tmp/$NAME.app
 PACK
 
-$SCP "$WORK/pack.sh" "$HOST:/tmp/${NAME}-pack.sh" >/dev/null
-$SSH "sh /tmp/${NAME}-pack.sh"
-$SCP "$HOST:/tmp/$NAME.app" "$OUT/$NAME-$VERSION.app"
+xscp "$WORK/pack.sh" "$HOST:/tmp/${NAME}-pack.sh" >/dev/null
+xssh "sh /tmp/${NAME}-pack.sh"
+xscp "$HOST:/tmp/$NAME.app" "$OUT/$NAME-$VERSION.app"
 # После переноса пакета на сборочной машине остатков не остаётся.
-$SSH "rm -rf /tmp/${NAME}-img /tmp/${NAME}-img.tar /tmp/${NAME}-app /tmp/${NAME}-meta /tmp/${NAME}-pack.sh /tmp/$NAME /tmp/$NAME.app"
+xssh "rm -rf /tmp/${NAME}-img /tmp/${NAME}-img.tar /tmp/${NAME}-app /tmp/${NAME}-meta /tmp/${NAME}-pack.sh /tmp/$NAME /tmp/$NAME.app"
 
 echo '3. Готово: '"$OUT/$NAME-$VERSION.app"
 echo '   Установка: WBM → System → App management → Install.'
