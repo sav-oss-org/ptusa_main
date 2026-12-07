@@ -241,7 +241,9 @@ jobs:
         # The lane is pinned to Ubuntu 22.04 so `Linux.7z` keeps
         # running on older test hosts (`glibc` 2.35 baseline,
         # see #1694). The newest-Ubuntu coverage moves to the
-        # test-only lane below.
+        # test-only lane below. The `ubuntu-22.04` image
+        # retires 2027-04-17 (actions/runner-images#14254);
+        # migrate the lane before that date per #1697.
         - {
             name: "Ubuntu 22.04 GCC",
             artifact: "Linux.7z",
