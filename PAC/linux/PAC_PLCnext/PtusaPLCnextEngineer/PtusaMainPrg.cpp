@@ -43,12 +43,12 @@ namespace PtusaPLCnextEngineer
             G_LOG->info( "Program started (version %s).",
                 PRODUCT_VERSION_FULL_STR );
 
-            G_PROJECT_MANAGER->init_path( "/opt/main/" );
-            G_PROJECT_MANAGER->init_sys_path( "/opt/main/sys/" );
+            G_PROJECT_MANAGER->init_path( PTUSA_PAC_DATA_DIR "/" );
+            G_PROJECT_MANAGER->init_sys_path( PTUSA_PAC_DATA_DIR "/sys/" );
 
-            chdir( "/opt/main/" );
+            chdir( PTUSA_PAC_DATA_DIR "/" );
 
-            int res = G_LUA_MANAGER->init( 0, "/opt/main/main.plua",
+            int res = G_LUA_MANAGER->init( 0, PTUSA_PAC_DATA_DIR "/main.plua",
                 G_PROJECT_MANAGER->path.c_str(),
                 G_PROJECT_MANAGER->sys_path.c_str() );   //-Инициализация Lua.
 

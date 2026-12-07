@@ -163,13 +163,14 @@ void cip_stats::deserialize(std::istream& stream)
 
 void cip_stats::loadFromFile(const char* filename)
     {
-	char fname[50];
 #ifdef PAC_PLCNEXT
-	sprintf(fname, "/opt/main/%s", filename);
+    // Token-pasted prefix: the macro carries no trailing slash.
+    const std::string prefix{ PTUSA_PAC_DATA_DIR "/" };
+    const std::string full_name{ prefix + filename };
 #else
-	sprintf(fname, "%s", filename);
+    const std::string full_name{ filename };
 #endif // PAC_PLCNEXT
-    std::ifstream ifs(fname, std::ios::binary);
+    std::ifstream ifs(full_name, std::ios::binary);
     if (ifs.good())
         {
         deserialize(ifs);
@@ -179,18 +180,18 @@ void cip_stats::loadFromFile(const char* filename)
 
 void cip_stats::saveToFile(const char * filename)
     {
-	char fname[50];
 #ifdef PAC_PLCNEXT
-	sprintf(fname, "/opt/main/%s", filename);
+    const std::string prefix{ PTUSA_PAC_DATA_DIR "/" };
+    const std::string full_name{ prefix + filename };
 #else
-	sprintf(fname, "%s", filename);
+    const std::string full_name{ filename };
 #endif // PAC_PLCNEXT
-    std::ofstream ofs(fname, std::ios::binary);
+    std::ofstream ofs(full_name, std::ios::binary);
     serialize(ofs);
     ofs.close();
 
 #ifdef PAC_PLCNEXT
-    std::string syscommand = "chmod 777 "s + fname;
+    std::string syscommand = "chmod 777 "s + full_name;
     system( syscommand.c_str() );
 #endif
     }

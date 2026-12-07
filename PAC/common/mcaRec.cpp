@@ -218,7 +218,7 @@ bool MakeSafeRecipePath( const char* fileName, std::string& path )
         }
 #endif // _WIN32
 #ifdef PAC_PLCNEXT
-    const char* rootText{ "/opt/main/" };
+    const char* rootText{ PTUSA_PAC_DATA_DIR "/" };
 #else
     const char* rootText{ "" };
 #endif // PAC_PLCNEXT
