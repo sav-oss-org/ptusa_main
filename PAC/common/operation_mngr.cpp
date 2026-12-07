@@ -1759,8 +1759,7 @@ void open_seat_action::switch_off_group( std::vector< device* > group,
                 }
             else
                 {
-                v->off();
-                v->set_seat_wash_state( false );
+                v->seat_wash_stop();
                 }
             }
         else
@@ -1780,8 +1779,7 @@ void open_seat_action::switch_on_group( std::vector< device* > group,
         if ( type == device::DT_V )
             {
             valve* v = reinterpret_cast<valve*>( dev );
-            v->set_state( st );
-            v->set_seat_wash_state( true );
+            v->seat_wash_start( st );
             }
         else
             {

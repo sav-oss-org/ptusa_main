@@ -268,6 +268,18 @@ void valve::set_seat_wash_state( bool wash_flag )
     this->wash_flag = wash_flag;
     }
 //-----------------------------------------------------------------------------
+void valve::seat_wash_start( VALVE_STATE seat )
+    {
+    set_state( seat );
+    set_seat_wash_state( true );
+    }
+//-----------------------------------------------------------------------------
+void valve::seat_wash_stop()
+    {
+    off();
+    set_seat_wash_state( false );
+    }
+//-----------------------------------------------------------------------------
 valve::VALVE_STATE valve::get_valve_state() const
     {
     return (VALVE_STATE)digital_io_device::get_state();
@@ -1464,6 +1476,61 @@ void valve_iolink_mix_proof::direct_off()
     out_info->sv1 = false;
     out_info->sv2 = false;
     out_info->sv3 = false;
+    }
+//-----------------------------------------------------------------------------
+void valve_iolink_mix_proof::seat_wash_start( VALVE_STATE seat )
+    {
+    if ( G_PAC_INFO()->is_emulator() )
+        {
+        valve::seat_wash_start( seat );
+        return;
+        }
+
+    // Импульс по седлу: у открытого клапана бит main (sv1) не гасится,
+    // промывка не должна закрывать клапан (#1685).
+    const bool seat_already_open = seat == V_LOWER_SEAT ? out_info->sv3 :
+        out_info->sv2;
+
+    // Таймер льготного периода обратной связи перезапускается только при
+    // смене команды (#1414).
+    if ( !seat_already_open )
+        {
+        start_switch_time = get_millisec();
+        }
+
+    if ( seat == V_LOWER_SEAT )
+        {
+        out_info->sv3 = true;
+        out_info->sv2 = false;
+        }
+    else
+        {
+        out_info->sv2 = true;
+        out_info->sv3 = false;
+        }
+
+    set_seat_wash_state( true );
+    }
+//-----------------------------------------------------------------------------
+void valve_iolink_mix_proof::seat_wash_stop()
+    {
+    if ( G_PAC_INFO()->is_emulator() )
+        {
+        valve::seat_wash_stop();
+        return;
+        }
+
+    if ( out_info->sv2 || out_info->sv3 )
+        {
+        start_switch_time = get_millisec();
+        }
+
+    // Снимаются только биты седел: управляющий бит main (sv1) не
+    // снимается (#1685).
+    out_info->sv2 = false;
+    out_info->sv3 = false;
+
+    set_seat_wash_state( false );
     }
 //-----------------------------------------------------------------------------
 int valve_iolink_mix_proof::set_cmd( const char* prop, u_int idx, double val )

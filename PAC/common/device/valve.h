@@ -116,6 +116,15 @@ class valve : public digital_io_device
 
         void set_seat_wash_state( bool wash_flag );
 
+        /// @brief Начало промывки седла: открывает указанное седло и
+        /// включает режим промывки.
+        ///
+        /// @param seat - промываемое седло (верхнее/нижнее).
+        virtual void seat_wash_start( VALVE_STATE seat );
+
+        /// @brief Окончание промывки седла.
+        virtual void seat_wash_stop();
+
         //Интерфейс для реализации получения расширенного состояния с учетом
         // всех вариантов (ручной режим, обратная связь, ...).
         /// @brief Получение состояния клапана без учета обратной связи.
@@ -734,6 +743,17 @@ class valve_iolink_mix_proof : public i_mix_proof, public valve
         void direct_on() override;
 
         void direct_off() override;
+
+        /// @brief Начало промывки седла в импульсном режиме: по седлу
+        /// (sv2/sv3) подается импульс, а управляющий бит main (sv1)
+        /// открытого клапана удерживается (#1685).
+        ///
+        /// @param seat - промываемое седло (верхнее/нижнее).
+        void seat_wash_start( VALVE_STATE seat ) override;
+
+        /// @brief Окончание промывки: снимает только биты седел,
+        /// управляющий бит main (sv1) не снимается (#1685).
+        void seat_wash_stop() override;
 
         int set_cmd( const char* prop, u_int idx, double val ) override;
 
