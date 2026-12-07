@@ -10,11 +10,16 @@ TEST( build_info, id_format )
     const std::string sha { build_info::GetGitSHA() };
     ASSERT_FALSE( sha.empty() );
 
-    const std::string id { build_info::GetBuildID() };
-    const std::string expected {
-        std::string( PRODUCT_VERSION_FULL_STR "+" ) + sha
-        + ( build_info::IsDirtyBuild() ? "-dirty" : "" ) };
-    EXPECT_EQ( expected, id );
+    // An exact tagged release shows the bare version, every other
+    // build appends the commit label (issue #1687).
+    const bool tagged { '\0' != build_info::GetGitTag() [ 0 ] };
+    std::string expected { tagged ? PRODUCT_VERSION_FULL_STR
+        : std::string( PRODUCT_VERSION_FULL_STR "+" ) + sha };
+    if ( build_info::IsDirtyBuild() )
+        {
+        expected += "-dirty";
+        }
+    EXPECT_EQ( expected, build_info::GetBuildID() );
     }
 
 TEST( build_info, unknown_sha_is_not_dirty )

@@ -10,10 +10,11 @@
 
 namespace build_info
 {
-    // Full one-line version string "<version>+<git sha>[-dirty]";
-    // the sha is "unknown" for builds without the repository
-    // information. --version shows it, and PAC_info reports the
-    // same string to the supervisor in its VERSION tag.
+    // Full one-line version string: the bare "<version>" for an
+    // exact tagged release, "<version>+<git sha>[-dirty]" for every
+    // other build; the sha is "unknown" for builds without the
+    // repository information. --version shows it, and PAC_info
+    // reports the same string to the supervisor in its VERSION tag.
     const char* GetBuildID();
 
     // Full --version text in the gh CLI style:
@@ -34,6 +35,10 @@ namespace build_info
     // Short git commit hash the build was configured from, or
     // "unknown".
     const char* GetGitSHA();
+
+    // Tag pointing exactly at the configured commit, "" for any
+    // other checkout.
+    const char* GetGitTag();
 
     // True when the tree carried uncommitted changes at configure
     // time.
