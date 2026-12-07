@@ -261,7 +261,7 @@ jobs:
             os: ubuntu-latest,
             cc: "gcc",
             cxx: "g++",
-            targets: "ptusa_main libptusa_main main_test",
+            targets: "ptusa_main libptusa_main main_test main_performance_test",
             run_tests: "true",
             test_only: "true"
           }
@@ -765,11 +765,14 @@ jobs:
           message(FATAL_ERROR "Shuffled order run failed!")
         endif()
 
+    # Coverage and benchmark uploads stay on the floating
+    # Ubuntu lane: the pinned 22.04 image ships an older lcov
+    # without the `mismatch` error class.
     - name: Install lcov (Linux only)
       if: >-
         runner.os == 'Linux' && !matrix.config.preset &&
         matrix.config.shuffle_tests != 'true' &&
-        matrix.config.test_only != 'true'
+        matrix.config.test_only == 'true'
       shell: bash
       run: |
         sudo apt-get update
@@ -779,7 +782,7 @@ jobs:
       if: >-
         runner.os == 'Linux' && !matrix.config.preset &&
         matrix.config.shuffle_tests != 'true' &&
-        matrix.config.test_only != 'true'
+        matrix.config.test_only == 'true'
       shell: bash
       run: |
         lcov --capture --directory . --ignore-errors mismatch,inconsistent --output-file coverage.info
@@ -790,7 +793,7 @@ jobs:
       if: >-
         runner.os == 'Linux' && !matrix.config.preset &&
         matrix.config.shuffle_tests != 'true' &&
-        matrix.config.test_only != 'true'
+        matrix.config.test_only == 'true'
       uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
       with:
         fail_ci_if_error: true
@@ -803,7 +806,7 @@ jobs:
       if: >-
         runner.os == 'Linux' && !matrix.config.preset &&
         matrix.config.shuffle_tests != 'true' &&
-        matrix.config.test_only != 'true' &&
+        matrix.config.test_only == 'true' &&
         github.event_name != 'merge_group'
       uses: benchmark-action/github-action-benchmark@4322e5726e6334590d251fc4f92bec0efafc45dc # v1.22.2
       with:
