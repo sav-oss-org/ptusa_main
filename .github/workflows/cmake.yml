@@ -687,6 +687,54 @@ jobs:
           execute_process(COMMAND ccache -s)
         endif()
 
+    - name: Check ACF package format (AXCF2000EA only)
+      if: matrix.config.axc == 'AXCF2000EA'
+      shell: bash
+      working-directory: ${{ steps.cmake_build.outputs.build_dir }}
+      run: ctest -R acf_package --output-on-failure
+
+    # Local OCI package. apt-get update already ran in
+    # 'Install Linux build dependencies (autotools)'. SDK is at
+    # /opt/pxc/sdks/<axc>/<dir> from 'Install plcncli and PLCnext SDK'.
+    # cmake --install later does not pick up bin/apps: the install()
+    # rule is registered only if that directory exists at configure time.
+    - name: Build ACF package locally (AXCF2000EA only)
+      if: matrix.config.axc == 'AXCF2000EA'
+      shell: bash
+      env:
+        BUILD_DIR: ${{ steps.cmake_build.outputs.build_dir }}
+      run: |
+        set -euo pipefail
+        sudo apt-get install -y squashfs-tools
+        version=$(sed -n 's/^PTUSA_APP_VERSION:STRING=//p' \
+          "$BUILD_DIR/CMakeCache.txt")
+        test -n "$version"
+        IOL_MODE=local \
+          IOL_SDK=/opt/pxc/sdks/${{ matrix.config.axc }}/${{ matrix.config.dir }} \
+          cmake --build "$BUILD_DIR" --target acf_package
+        app=bin/apps/ptusamain-$version.app
+        unsquashfs -d pkg "$app"
+        find pkg -type f | sed 's|^pkg/||' | sort > files.txt
+        printf '%s\n' app_info.json ptusamain-oci.tar \
+          ptusamain.container | sort > expected.txt
+        diff expected.txt files.txt
+        grep -q '"identifier": "10000000000001"' \
+          pkg/app_info.json
+        grep -q "\"version\": \"$version.0\"" pkg/app_info.json
+        grep -q '"target": "AXC F 2000 EA"' pkg/app_info.json
+        tar -tf pkg/ptusamain-oci.tar > oci-names.txt
+        grep -qx index.json oci-names.txt
+        grep -qx oci-layout oci-names.txt
+        grep -q '^blobs/sha256/' oci-names.txt
+
+    - name: Upload ACF package (AXCF2000EA only)
+      if: matrix.config.axc == 'AXCF2000EA'
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: acf-app-AXCF2000EA
+        path: bin/apps/*.app
+        if-no-files-found: error
+
     # Install valgrind
     - name: Install valgrind on Linux
       if: >-

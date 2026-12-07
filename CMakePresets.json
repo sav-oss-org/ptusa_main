@@ -98,8 +98,6 @@
         "ARP_SDK_PACKAGE_NAME": "x86_64-w64-mingw32"
       }
     },
-
-
     {
       "name": "build-windows-AXCF2000-2026-LTS-Release",
       "displayName": "Windows AXCF2000 2026 LTS Release",
@@ -110,6 +108,28 @@
         "ARP_DEVICE_VERSION": "2026.0.4 LTS (26.0.4.13)",
         "ARP_DEVICE_SHORT_VERSION": "2026.0",
         "ARP_SDK_PACKAGE_NAME": "x86_64-w64-mingw32"
+      }
+    },
+    {
+      "name": "build-windows-AXCF2000-2026-LTS-Acf-Release",
+      "displayName": "Windows AXCF2000EA 2026 LTS ACF Release",
+      "description": "ACF application (PAC_PC): ptusa_main and *.app packaging only",
+      "inherits": "ACF-default",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "PTUSA_APP_NAME": "ptusamain",
+        "PTUSA_APP_EXEC_ARGS": "main.plua"
+      }
+    },
+    {
+      "name": "build-windows-AXCF2000-2026-LTS-Acf-Debug",
+      "displayName": "Windows AXCF2000EA 2026 LTS ACF Debug",
+      "description": "ACF application (PAC_PC) with symbols for on-device debugging",
+      "inherits": "build-windows-AXCF2000-2026-LTS-Acf-Release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "PTUSA_APP_NAME": "ptusamain_debug",
+        "PTUSA_APP_EXEC_ARGS": "-d main.plua"
       }
     },
 
@@ -199,6 +219,32 @@
         "ARP_DEVICE_VERSION": "2026.0.4 LTS (26.0.4.13)"
       }
     },
+    {
+      "name": "build-linux-AXCF2000-2026-LTS-Acf-Release",
+      "displayName": "Linux AXCF2000EA 2026 LTS ACF Release",
+      "description": "ACF application and local package on Linux",
+      "inherits": "build-linux-AXCF2000-2026-LTS-Release",
+      "binaryDir": "${sourceDir}/bin/build/AXCF2000-Acf-linux",
+      "cacheVariables": {
+        "ARP_DEVICE": "",
+        "CMAKE_INTERPROCEDURAL_OPTIMIZATION": "OFF",
+        "LUASQL_DRIVERS": "none",
+        "PTUSA_APP_NAME": "ptusamain",
+        "PTUSA_APP_EXEC_ARGS": "main.plua",
+        "PTUSA_ACF_MODE": "local"
+      }
+    },
+    {
+      "name": "build-linux-AXCF2000-2026-LTS-Acf-Debug",
+      "displayName": "Linux AXCF2000EA 2026 LTS ACF Debug",
+      "description": "ACF application with symbols and local packaging",
+      "inherits": "build-linux-AXCF2000-2026-LTS-Acf-Release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "PTUSA_APP_NAME": "ptusamain_debug",
+        "PTUSA_APP_EXEC_ARGS": "-d main.plua"
+      }
+    },
 
 
     {
@@ -227,6 +273,32 @@
       "cacheVariables": {
         "CMAKE_MAKE_PROGRAM": "c:/CLI/sdks/$env{ARP_DEVICE}/$env{ARP_DEVICE_SHORT_VERSION}/sysroots/$env{ARP_SDK_PACKAGE_NAME}/usr/bin/make.exe",
         "CMAKE_INTERPROCEDURAL_OPTIMIZATION": "OFF"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
+    },
+    {
+      "name": "ACF-default",
+      "hidden": true,
+      "generator": "MinGW Makefiles",
+      "binaryDir": "${sourceDir}/bin/build/AXCF2000-Acf",
+      "environment": {
+        "PLCNEXT_SDK_ROOT": "c:/CLI/sdks/AXCF2000EA/2026.0"
+      },
+      "cacheVariables": {
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/bin/install",
+        "CMAKE_TOOLCHAIN_FILE": {
+          "value": "$env{PLCNEXT_SDK_ROOT}/toolchain.cmake",
+          "type": "FILEPATH"
+        },
+        "CMAKE_MAKE_PROGRAM": "c:/CLI/sdks/AXCF2000EA/2026.0/sysroots/x86_64-w64-mingw32/usr/bin/make.exe",
+        "CMAKE_INTERPROCEDURAL_OPTIMIZATION": "OFF",
+        "LUASQL_DRIVERS": "none",
+        "PTUSA_ACF_DEVICE": "AXCF2000EA",
+        "PTUSA_ACF_DEVICE_VERSION": "26.0.4.13"
       },
       "condition": {
         "type": "equals",
@@ -282,6 +354,24 @@
       "displayName": "AXCF2000 2026 LTS",
       "configurePreset": "build-linux-AXCF2000-2026-LTS-Release"
     },
+    {
+      "name": "build-linux-AXCF2000-2026-LTS-Acf-Release",
+      "displayName": "AXCF2000EA 2026 LTS ACF",
+      "configurePreset": "build-linux-AXCF2000-2026-LTS-Acf-Release",
+      "targets": ["ptusa_main"]
+    },
+    {
+      "name": "build-linux-AXCF2000-2026-LTS-Acf-Debug",
+      "displayName": "AXCF2000EA 2026 LTS ACF Debug",
+      "configurePreset": "build-linux-AXCF2000-2026-LTS-Acf-Debug",
+      "targets": ["ptusa_main"]
+    },
+    {
+      "name": "build-linux-AXCF2000-2026-LTS-Acf-Package",
+      "displayName": "AXCF2000EA 2026 LTS ACF package",
+      "configurePreset": "build-linux-AXCF2000-2026-LTS-Acf-Release",
+      "targets": ["acf_package"]
+    },
 
 
     {
@@ -300,6 +390,18 @@
       "name": "build-windows-AXCF2000-2026-LTS-Release",
       "displayName": "AXCF2000 2026 LTS",
       "configurePreset": "build-windows-AXCF2000-2026-LTS-Release"
+    },
+    {
+      "name": "build-windows-AXCF2000-2026-LTS-Acf-Release",
+      "displayName": "AXCF2000EA 2026 LTS ACF",
+      "configurePreset": "build-windows-AXCF2000-2026-LTS-Acf-Release",
+      "targets": ["ptusa_main"]
+    },
+    {
+      "name": "build-windows-AXCF2000-2026-LTS-Acf-Debug",
+      "displayName": "AXCF2000EA 2026 LTS ACF Debug",
+      "configurePreset": "build-windows-AXCF2000-2026-LTS-Acf-Debug",
+      "targets": ["ptusa_main"]
     },
 
 
