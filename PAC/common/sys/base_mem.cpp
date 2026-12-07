@@ -196,6 +196,12 @@ int SRAM::safe_save()
     const std::filesystem::path path = absolute_now( file_path );
     const std::filesystem::path temp_path = absolute_now( tmp_path );
 
+    // Каталог хранилища мог стать недоступен к моменту сохранения,
+    // например, если процесс сменил рабочую директорию. Поэтому его
+    // наличие гарантируется прямо перед созданием временного файла
+    // (#1689).
+    ensure_storage_dir();
+
     if ( FILE* temp = fopen( temp_path.string().c_str(), "w+b" ); !temp )
         {
         // errno нужно сохранить до обращения к другим

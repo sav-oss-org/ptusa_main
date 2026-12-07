@@ -320,7 +320,7 @@ TEST( SRAM, relative_path_follows_current_directory )
     // теста, должен оставаться рабочим и после удаления этого каталога.
     // Относительный путь разрешается при каждом обращении, поэтому
     // сохранение не привязывается к несуществующему каталогу TempCwd.
-    std::unique_ptr< SRAM > sram;
+    std::unique_ptr< SRAM > sram{};
 
     {
     TempCwd cwd { "SRAM.relative_path_follows_current_directory" };
@@ -337,6 +337,30 @@ TEST( SRAM, relative_path_follows_current_directory )
 
     std::filesystem::remove( "test_sram10.bin" );
     std::filesystem::remove( "test_sram10.bin.tmp" );
+    }
+
+TEST( SRAM, relative_nested_path_dir_recreated )
+    {
+    // Регрессия #1689: относительный путь во вложенный каталог.
+    // Если после конструирования объект перенесен в каталог, где
+    // вложенного пути нет, то сохранение должно создать каталог
+    // хранилища заново.
+    std::unique_ptr< SRAM > sram{};
+
+    {
+    TempCwd cwd { "SRAM.relative_nested_path_dir_recreated" };
+
+    sram = std::make_unique< SRAM >( "subdir_1690/test_sram12.bin",
+        DATA_SIZE );
+    EXPECT_EQ( 0, sram->safe_save() );
+    }
+
+    // Текущий каталог не содержит subdir_1690; сохранение должно
+    // создать его автоматически.
+    EXPECT_EQ( 0, sram->safe_save() );
+    EXPECT_TRUE( std::filesystem::exists( "subdir_1690/test_sram12.bin" ) );
+
+    std::filesystem::remove_all( "subdir_1690" );
     }
 
 TEST( SRAM, storage_directory_created )
