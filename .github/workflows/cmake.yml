@@ -238,14 +238,34 @@ jobs:
             targets: "ptusa_main libptusa_main",
             run_tests: "false"
           }
+        # The lane is pinned to Ubuntu 22.04 so `Linux.7z` keeps
+        # running on older test hosts (`glibc` 2.35 baseline,
+        # see #1694). The newest-Ubuntu coverage moves to the
+        # test-only lane below. The `ubuntu-22.04` image
+        # retires 2027-04-17 (actions/runner-images#14254);
+        # migrate the lane before that date per #1697.
         - {
-            name: "Ubuntu Latest GCC",
+            name: "Ubuntu 22.04 GCC",
             artifact: "Linux.7z",
-            os: ubuntu-latest,
+            os: ubuntu-22.04,
             cc: "gcc",
             cxx: "g++",
             targets: "ptusa_main libptusa_main main_test main_performance_test",
             run_tests: "true"
+          }
+
+        # Full host build and test on the floating Ubuntu image:
+        # the release artifact stays on the pinned 22.04 lane for
+        # `glibc` portability (#1694), so this entry only keeps
+        # the newest toolchain and library coverage.
+        - {
+            name: "Ubuntu Latest GCC",
+            os: ubuntu-latest,
+            cc: "gcc",
+            cxx: "g++",
+            targets: "ptusa_main libptusa_main main_test main_performance_test",
+            run_tests: "true",
+            test_only: "true"
           }
 
         - {
@@ -747,10 +767,14 @@ jobs:
           message(FATAL_ERROR "Shuffled order run failed!")
         endif()
 
+    # Coverage and benchmark uploads stay on the floating
+    # Ubuntu lane: the pinned 22.04 image ships an older lcov
+    # without the `mismatch` error class.
     - name: Install lcov (Linux only)
       if: >-
         runner.os == 'Linux' && !matrix.config.preset &&
-        matrix.config.shuffle_tests != 'true'
+        matrix.config.shuffle_tests != 'true' &&
+        matrix.config.test_only == 'true'
       shell: bash
       run: |
         sudo apt-get update
@@ -759,7 +783,8 @@ jobs:
     - name: Create lcov report (Linux only)
       if: >-
         runner.os == 'Linux' && !matrix.config.preset &&
-        matrix.config.shuffle_tests != 'true'
+        matrix.config.shuffle_tests != 'true' &&
+        matrix.config.test_only == 'true'
       shell: bash
       run: |
         lcov --capture --directory . --ignore-errors mismatch,inconsistent --output-file coverage.info
@@ -769,7 +794,8 @@ jobs:
     - name: Upload coverage to Codecov (Linux only)
       if: >-
         runner.os == 'Linux' && !matrix.config.preset &&
-        matrix.config.shuffle_tests != 'true'
+        matrix.config.shuffle_tests != 'true' &&
+        matrix.config.test_only == 'true'
       uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
       with:
         fail_ci_if_error: true
@@ -782,6 +808,7 @@ jobs:
       if: >-
         runner.os == 'Linux' && !matrix.config.preset &&
         matrix.config.shuffle_tests != 'true' &&
+        matrix.config.test_only == 'true' &&
         github.event_name != 'merge_group'
       uses: benchmark-action/github-action-benchmark@4322e5726e6334590d251fc4f92bec0efafc45dc # v1.22.2
       with:
@@ -803,6 +830,30 @@ jobs:
       if: matrix.config.artifact
       run: |
         cmake --install ${{ steps.cmake_build.outputs.build_dir || 'build'}} --prefix instdir --strip
+
+    - name: Check glibc baseline of the Linux package
+      # The archive ships to test hosts older than the build
+      # image, so the required `GLIBC_*` symbol version must not
+      # exceed the Ubuntu 22.04 baseline (#1694).
+      if: matrix.config.artifact == 'Linux.7z'
+      shell: bash
+      run: |
+        set -eu
+        max_allowed="2.35"
+        max_req=$(find instdir -type f \( -name 'ptusa_main' \
+          -o -name '*.so' \) -exec objdump -T {} + 2>/dev/null |
+          grep -oE 'GLIBC_[0-9.]+' | sed 's/GLIBC_//' |
+          sort -V | tail -1)
+        echo "Required glibc: ${max_req:-none}, max allowed: ${max_allowed}"
+        if [ -z "${max_req}" ]; then
+          echo "::error::no GLIBC_* symbol versions found in the package"
+          exit 1
+        fi
+        if [ "$(printf '%s\n%s\n' "${max_req}" "${max_allowed}" |
+            sort -V | tail -1)" != "${max_allowed}" ]; then
+          echo "::error::Linux.7z needs glibc ${max_req}, over ${max_allowed} (#1694)"
+          exit 1
+        fi
 
     - name: Pack
       if: matrix.config.artifact
@@ -961,6 +1012,7 @@ jobs:
             echo "posted passing status: $1"
           }
           matrix_desc="Docs- or workflow-only change, matrix skipped"
+          post "Ubuntu 22.04 GCC" "$matrix_desc"
           post "Ubuntu Latest GCC" "$matrix_desc"
           post "Windows Latest MSVC" "$matrix_desc"
           post "Windows Latest MinGW" "$matrix_desc"

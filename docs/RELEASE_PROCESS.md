@@ -81,6 +81,10 @@ written changelog.
   and the PLCnext cross builds `Linux-AXCF2152-*`,
   `Linux-AXCF3152-*`, `Linux-AXCF2000-*` — produced from the
   tag commit, so binaries always match the tag.
+- `Linux.7z` is built in the pinned `Ubuntu 22.04` lane: the
+  packaged binaries run on hosts with `glibc` 2.35 or newer,
+  and packaging fails when a required `GLIBC_*` symbol
+  version goes above that baseline.
 - Rerun release assets: rerun the failed release run. Note that a
   workflow run uses the workflow file from the tag commit;
   fixes merged to `master` afterwards do not apply to an
