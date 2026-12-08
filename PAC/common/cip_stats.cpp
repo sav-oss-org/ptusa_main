@@ -197,8 +197,24 @@ void cip_stats::loadFromFile(const char* filename)
             }
         return;
         }
-    fseek( statsFile, 0, SEEK_END );
+    // A regular-file leaf is seekable, but a failed seek or
+    // tell must still not reach deserialize: the record count
+    // read from a failed stream parses nothing useful.
+    if ( 0 != fseek( statsFile, 0, SEEK_END ) )
+        {
+        G_LOG->error( "cip_stats: stats file seek failed: %s.",
+            std::strerror( errno ) );
+        fclose( statsFile );
+        return;
+        }
     const long size{ ftell( statsFile ) };
+    if ( 0 > size )
+        {
+        G_LOG->error( "cip_stats: stats file tell failed: %s.",
+            std::strerror( errno ) );
+        fclose( statsFile );
+        return;
+        }
     fseek( statsFile, 0, SEEK_SET );
     std::string buffer( 0 < size ? static_cast<size_t>( size ) : 0,
         '\0' );

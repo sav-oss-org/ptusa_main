@@ -141,6 +141,27 @@ bool MakeSafeDataPath( const char* fileName, std::string& path,
         RejectDataFileName( what, "the name is a symbolic link" );
         return false;
         }
+    std::error_code typeSec;
+    const bool leaf_is_regular{ std::filesystem::is_regular_file(
+        composedPath, typeSec ) };
+    // A missing leaf stays acceptable, only a save creates it;
+    // any other inspection error makes the type inconclusive
+    // and refuses the name, as with the symbolic link check.
+    if ( typeSec
+        && std::errc::no_such_file_or_directory != typeSec )
+        {
+        RejectDataFileName( what,
+            "the regular file check failed" );
+        return false;
+        }
+    // An existing non-regular leaf (directory, FIFO, device)
+    // would open on POSIX and fail later as an unseekable
+    // stream, so the path validation refuses it up front.
+    if ( !leaf_is_regular && !typeSec )
+        {
+        RejectDataFileName( what, "the name is not a regular file" );
+        return false;
+        }
     path = composedPath.generic_string();
     return true;
 }
@@ -149,7 +170,10 @@ bool MakeSafeDataPath( const char* fileName, std::string& path,
 FILE* OpenDataFile( const std::string& path, bool create,
     int* failed_errno )
 {
-    int flags{ O_RDWR | O_NOFOLLOW };
+    // Loads open read-only, so a data file that is readable
+    // but not writable, for example mode 0444 deployed by
+    // another service, stays loadable as ifstream was.
+    int flags{ ( create ? O_RDWR : O_RDONLY ) | O_NOFOLLOW };
     if ( create )
         {
         flags |= O_CREAT;
@@ -160,8 +184,19 @@ FILE* OpenDataFile( const std::string& path, bool create,
         *failed_errno = errno;
         }
     if ( -1 == fd ) return nullptr;
-    FILE* file{ fdopen( fd, "r+b" ) };
-    if ( nullptr == file ) ::close( fd );
+    FILE* file{ fdopen( fd, create ? "r+b" : "rb" ) };
+    if ( nullptr == file )
+        {
+        // close() can clobber errno, so the fdopen error is
+        // captured first and restored for the caller.
+        const int fdopen_errno{ errno };
+        ::close( fd );
+        if ( nullptr != failed_errno )
+            {
+            *failed_errno = fdopen_errno;
+            }
+        errno = fdopen_errno;
+        }
     return file;
 }
 #endif // PAC_PLCNEXT
