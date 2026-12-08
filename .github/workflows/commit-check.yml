@@ -103,18 +103,12 @@ jobs:
           # Skipped automatically on fork pull requests, which
           # get a read-only token; the check run still works.
           pr-comments: true
-          # Report-only while the control program is under heavy
-          # testing. Remove once the baseline is green, then
-          # make this check required in branch protection.
-          dry-run: true
 
       - name: 'AI trailer pair'
         # commit-check ORs the two trailer names (CC015 needs
         # Co-authored-by in its list), so the house AND rule is
         # enforced here: a commit naming an AI tool or claiming
         # AI assistance must carry both provenance trailers.
-        # Remove continue-on-error together with dry-run above.
-        continue-on-error: true
         run: |
           status=0
           for c in $(git rev-list \
