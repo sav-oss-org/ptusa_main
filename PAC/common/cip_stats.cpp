@@ -246,7 +246,21 @@ void cip_stats::saveToFile(const char * filename)
             std::strerror( errno ) );
         return;
         }
-    fwrite( text.data(), 1, text.size(), statsFile );
+    if ( text.size() != fwrite( text.data(), 1, text.size(), statsFile ) )
+        {
+        G_LOG->error( "cip_stats: stats file write failed: %s.",
+            std::strerror( errno ) );
+        fclose( statsFile );
+        return;
+        }
+    // OpenDataFile opens without O_TRUNC, so trim the tail a
+    // longer previous serialization may have left behind.
+    if ( 0 != ::ftruncate( ::fileno( statsFile ),
+            static_cast<off_t>( text.size() ) ) )
+        {
+        G_LOG->error( "cip_stats: stats file truncate failed: %s.",
+            std::strerror( errno ) );
+        }
     // chmod через system() исполнил бы синтаксис оболочки
     // из имени файла, поэтому режим ставится через fchmod
     // уже открытого дескриптора, как в mcaRec.
