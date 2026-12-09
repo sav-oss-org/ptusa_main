@@ -324,6 +324,15 @@ int project_manager::lua_load_configuration()
 
     if ( res ) return 1;
 
+    // Имена и узлы формирует EPLANNER: в диапазоне каждого типа они
+    // должны быть упорядочены по strcmp. Проверка одна на все типы,
+    // поэтому нарушение превращается в фатальную ошибку загрузки,
+    // а не в ложное «not found» при поиске существующего устройства.
+    if ( G_DEVICE_MANAGER()->check_devices_invariant() )
+        {
+        return 1;
+        }
+
     if ( G_DEBUG )
         {
         printf( "Oк.\n" );

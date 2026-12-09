@@ -1,3 +1,5 @@
+#include <algorithm>
+
 #include "fmt/format.h"
 
 #include "manager.h"
@@ -1529,6 +1531,63 @@ void device_manager::clear_io_devices()
     valve::clear_v_bistable();
 
     G_ERRORS_MANAGER->clear();
+    }
+//-----------------------------------------------------------------------------
+int device_manager::check_devices_invariant()
+    {
+    // Диапазон устройств каждого типа задаётся порядком добавления
+    // add_io_device. Проверка выполняется один раз по завершении
+    // загрузки, чтобы нарушение порядка имён превращалось в явную
+    // ошибку загрузки, а не в ложное «not found» внутри get_device_n.
+    for ( auto dev_type = static_cast< int >( device::DT_V );
+        dev_type < device::C_DEVICE_TYPE_CNT; ++dev_type )
+        {
+        const auto start = dev_types_ranges[ dev_type ].start_pos;
+        const auto end = dev_types_ranges[ dev_type ].end_pos;
+
+        if ( -1 == start )
+            {
+            continue; // Устройств этого типа нет.
+            }
+
+        const auto type = static_cast< device::DEVICE_TYPE >( dev_type );
+        const auto first = project_devices.begin() + start;
+        const auto last = project_devices.begin() + end + 1;
+
+        const auto broken = std::find_if_not( first, last,
+            [ type ]( const device* dev )
+            {
+            return dev->get_type() == type;
+            } );
+
+        if ( broken != last )
+            {
+            G_LOG->alert( "Диапазон устройств типа %s прерван на индексе %d: "
+                "там устройство '%s' типа %s.",
+                device::DEV_NAMES[ dev_type ],
+                static_cast< int >( broken - project_devices.begin() ),
+                ( *broken )->get_name(), ( *broken )->get_type_str() );
+            return 1;
+            }
+
+        const auto violation = std::adjacent_find( first, last,
+            []( const device* lhs, const device* rhs )
+            {
+            return 0 < strcmp( lhs->get_name(), rhs->get_name() );
+            } );
+
+        if ( violation != last )
+            {
+            G_LOG->alert( "Имена типа %s не упорядочены по strcmp: "
+                "'%s' предшествует '%s'.",
+                device::DEV_NAMES[ dev_type ],
+                ( *violation )->get_name(),
+                ( *( violation + 1 ) )->get_name() );
+            return 1;
+            }
+        }
+
+    return 0;
     }
 //-----------------------------------------------------------------------------
 int device_manager::init_params()
