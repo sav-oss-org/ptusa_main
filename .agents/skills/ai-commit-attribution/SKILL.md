@@ -32,5 +32,5 @@ Follow `AGENTS.md`, `docs/CONTRIBUTING.md` and
 - Never line-wrap or reflow trailer lines, even when they are longer
   than 72 characters.
 - Human-only commits need no trailers.
-- Start the body of AI-created issues and pull requests with
-  `🤖 Generated with AI assistance`.
+- Start the body of AI-created issues, pull requests, comments
+  and review replies with `🤖 Generated with AI assistance`.
