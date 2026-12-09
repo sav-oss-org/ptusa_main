@@ -19,5 +19,5 @@ Follow these project rules:
 - Explain why the change is needed, what changed, expected risk and
   validation in the pull request body.
 
-See `docs/CONTRIBUTING.md` and `.github/copilot-instructions.md` for the
-project rules.
+See `docs/CONTRIBUTING.md` and `AGENTS.md` for the project
+rules.

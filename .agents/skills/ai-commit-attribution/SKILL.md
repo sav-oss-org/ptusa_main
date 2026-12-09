@@ -5,8 +5,7 @@ description: Use when creating commits, issues or pull requests with AI assistan
 
 # AI commit attribution
 
-Follow `AGENTS.md`, `docs/CONTRIBUTING.md` and
-`.github/copilot-instructions.md`.
+Follow `AGENTS.md` and `docs/CONTRIBUTING.md`.
 
 - Put provenance trailers in the final paragraph of the commit message,
   with no blank line between them:
