@@ -103,6 +103,9 @@
       "displayName": "Windows AXCF2000 2026 LTS Release",
       "description": "Using Windows OS",
       "inherits": "windows-AXCF-default",
+      "cacheVariables": {
+        "PTUSA_PAC_DATA_DIR": "/home/admin/main"
+      },
       "environment": {
         "ARP_DEVICE": "AXCF2000EA",
         "ARP_DEVICE_VERSION": "2026.0.4 LTS (26.0.4.13)",
@@ -213,6 +216,9 @@
       "displayName": "Linux AXCF2000EA 2026.0 LTS Release",
       "description": "Using Linux OS",
       "inherits": "linux-AXCF-default",
+      "cacheVariables": {
+        "PTUSA_PAC_DATA_DIR": "/home/admin/main"
+      },
       "environment": {
         "ARP_DEVICE": "AXCF2000EA",
         "ARP_DEVICE_SHORT_VERSION": "2026.0",

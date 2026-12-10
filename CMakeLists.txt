@@ -35,6 +35,14 @@ endif()
 
 add_compile_definitions(TEST_SPEED MODBUS)
 
+# Project data directory on the controller (#1684). On the
+# `AXC F 2000 EA` the directory `/opt/main` requires root
+# privileges, so the device presets override the value with
+# `/home/admin/main` (or `/main` inside an application container).
+set(PTUSA_PAC_DATA_DIR "/opt/main" CACHE STRING
+    "Project data directory on the controller")
+add_compile_definitions(PTUSA_PAC_DATA_DIR="${PTUSA_PAC_DATA_DIR}")
+
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/$<CONFIG>")
 set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/$<CONFIG>")
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${PROJECT_BINARY_DIR}/$<CONFIG>")
