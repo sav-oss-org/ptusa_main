@@ -5,6 +5,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <filesystem>
+#include <fstream>
 
 #include <cxxopts.hpp>
 #include "fmt/format.h"
@@ -64,6 +65,12 @@ int project_manager::proc_main_params( int argc, const char* argv[] )
         ( "r,rcrc", "Reset params" )
 
         ( "opc", "OPC UA server behavior (off, r, rw)",
+            cxxopts::value<std::string>() )
+        ( "opc_user", "OPC UA server user name, no endpoint encryption",
+            cxxopts::value<std::string>() )
+        ( "opc_pass", "OPC UA server password, no endpoint encryption",
+            cxxopts::value<std::string>() )
+        ( "opc_pass_file", "OPC UA password file, not shown in process list",
             cxxopts::value<std::string>() )
 
         ( "sys_path", "Sys path",
@@ -154,6 +161,88 @@ int project_manager::proc_main_params( int argc, const char* argv[] )
 
         log_opc_mode();
         }
+
+    if ( result.count( "opc_pass" ) && result.count( "opc_pass_file" ) )
+        {
+        G_LOG->error( "OPC UA server options '--opc_pass' and "
+            "'--opc_pass_file' must not be used together." );
+        return 1;
+        }
+
+    if ( result.count( "opc_pass_file" ) && !result.count( "opc_user" ) )
+        {
+        G_LOG->error( "OPC UA server option '--opc_pass_file' "
+            "requires '--opc_user'." );
+        return 1;
+        }
+
+    if ( result.count( "opc_user" ) !=
+        result.count( "opc_pass" ) + result.count( "opc_pass_file" ) )
+        {
+        G_LOG->error( "OPC UA server options '--opc_user' and '--opc_pass' "
+            "must be used together." );
+        return 1;
+        }
+
+    if ( result.count( "opc_user" ) &&
+        result[ "opc_user" ].as<std::string>().empty() )
+        {
+        G_LOG->error( "OPC UA server user name must not be empty." );
+        return 1;
+        }
+
+    if ( result.count( "opc_user" ) )
+        {
+        opc_user = result[ "opc_user" ].as<std::string>();
+        if ( result.count( "opc_pass_file" ) )
+            {
+            const auto file_name = result[ "opc_pass_file" ].as<std::string>();
+            std::ifstream password_file( file_name );
+            if ( !password_file )
+                {
+                G_LOG->error( "OPC UA server password file '%s' "
+                    "is not readable.", file_name.c_str() );
+                return 1;
+                }
+
+            // Пароль читается в локальную переменную,
+            // чтобы пустой файл не смог перенять значение
+            // от предыдущего разбора параметров.
+            std::string file_pass;
+            std::getline( password_file, file_pass );
+            // Файл с паролем мог быть сохранен с переводом строки Windows.
+            if ( !file_pass.empty() && file_pass.back() == 0x0D )
+                {
+                file_pass.pop_back();
+                }
+
+            if ( file_pass.empty() )
+                {
+                G_LOG->error( "OPC UA server password file '%s' "
+                    "is empty.", file_name.c_str() );
+                return 1;
+                }
+
+            opc_pass = file_pass;
+            }
+        else
+            {
+            opc_pass = result[ "opc_pass" ].as<std::string>();
+            }
+        }
+    else
+        {
+        opc_user.clear();
+        opc_pass.clear();
+        }
+
+    if ( !opc_user.empty() )
+        {
+        G_LOG->notice( "OPC UA server authentication is enabled "
+            "(user '%s').", opc_user.c_str() );
+        }
+
+    G_OPCUA_SERVER.set_credentials( opc_user, opc_pass );
 
     sleep_time_ms = result[ "sleep_time" ].as<unsigned int>();
 
