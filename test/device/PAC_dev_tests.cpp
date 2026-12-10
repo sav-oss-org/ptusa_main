@@ -4057,6 +4057,48 @@ TEST( valve_iolink_mix_proof, seat_switching_timing )
     G_PAC_INFO()->emulation_on();
     }
 
+// Промывка седел V50: импульс идет только по биту седла, управляющий бит
+// main открытый клапан не снимает; по окончании снимается только седло
+// (#1685).
+TEST( valve_iolink_mix_proof, seat_wash_pulse )
+    {
+    valve_iolink_mix_proof V1( "V1" );
+    G_PAC_INFO()->emulation_off();
+
+    V1.direct_on();
+    EXPECT_TRUE( V1.stub_out_info.sv1 );
+
+    // Промывка верхнего седла: main удерживается, открыто верхнее седло.
+    V1.seat_wash_start( valve::V_UPPER_SEAT );
+    EXPECT_TRUE( V1.is_wash_seat_active() );
+    EXPECT_TRUE( V1.stub_out_info.sv1 );
+    EXPECT_TRUE( V1.stub_out_info.sv2 );
+    EXPECT_FALSE( V1.stub_out_info.sv3 );
+
+    // Смена седла в процессе промывки.
+    V1.seat_wash_start( valve::V_LOWER_SEAT );
+    EXPECT_TRUE( V1.stub_out_info.sv1 );
+    EXPECT_FALSE( V1.stub_out_info.sv2 );
+    EXPECT_TRUE( V1.stub_out_info.sv3 );
+
+    // Окончание промывки: снят только бит седла, main остался.
+    V1.seat_wash_stop();
+    EXPECT_FALSE( V1.is_wash_seat_active() );
+    EXPECT_TRUE( V1.stub_out_info.sv1 );
+    EXPECT_FALSE( V1.stub_out_info.sv3 );
+
+    // Закрытый клапан: промывка не открывает main.
+    V1.direct_off();
+    V1.seat_wash_start( valve::V_UPPER_SEAT );
+    EXPECT_FALSE( V1.stub_out_info.sv1 );
+    EXPECT_TRUE( V1.stub_out_info.sv2 );
+    V1.seat_wash_stop();
+    EXPECT_FALSE( V1.stub_out_info.sv1 );
+    EXPECT_FALSE( V1.stub_out_info.sv2 );
+
+    G_PAC_INFO()->emulation_on();
+    }
+
 TEST_F( iolink_dev_test, valve_iolink_mix_proof_get_state )
     {
     valve_iolink_mix_proof V1( "V1" );
