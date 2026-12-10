@@ -1504,10 +1504,46 @@ io_device* device_manager::add_io_device( int dev_type, int dev_sub_type,
             dev_types_ranges[ dev_type ].start_pos = new_dev_index;
             is_first_device[ dev_type ] = 1;
             }
+        check_range_addition( dev_type, dev_name, static_cast< int >( new_dev_index ) );
         dev_types_ranges[ dev_type ].end_pos = new_dev_index;
         }
 
     return new_io_device;
+    }
+//-----------------------------------------------------------------------------
+void device_manager::check_range_addition( int dev_type, const char* dev_name,
+    int new_dev_index )
+    {
+    if ( 0 == is_first_device[ dev_type ] )
+        {
+        return; // Первое устройство этого типа: нарушать нечего.
+        }
+
+    const auto prev_n = dev_types_ranges[ dev_type ].end_pos;
+
+    if ( prev_n < 0 ||
+        prev_n >= static_cast< int >( project_devices.size() ) )
+        {
+        return; // Первое в типе устройство либо remove_device сдвинул
+                // project_devices: учёт диапазонов устарел, инвариант
+                // проверит финишная проверка.
+        }
+
+    if ( new_dev_index != prev_n + 1 )
+        {
+        G_LOG->alert( "Диапазон устройств типа %s прерван: устройство '%s' "
+            "добавляется после устройств другого типа.",
+            device::DEV_NAMES[ dev_type ], dev_name );
+        return;
+        }
+
+    if ( 0 < strcmp( project_devices[ prev_n ]->get_name(), dev_name ) )
+        {
+        G_LOG->alert( "Имена типа %s не упорядочены по strcmp: "
+            "'%s' предшествует '%s'.",
+            device::DEV_NAMES[ dev_type ],
+            project_devices[ prev_n ]->get_name(), dev_name );
+        }
     }
 //-----------------------------------------------------------------------------
 void device_manager::clear_io_devices()
@@ -1624,6 +1660,7 @@ int device_manager::add_device( device* new_device, device::DEVICE_TYPE dev_type
             dev_types_ranges[ dev_type ].start_pos = new_dev_index;
             is_first_device[ dev_type ] = 1;
             }
+        check_range_addition( dev_type, new_device->get_name(), static_cast< int >( new_dev_index ) );
         dev_types_ranges[ dev_type ].end_pos = new_dev_index;
         }
     else

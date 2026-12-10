@@ -395,6 +395,18 @@ class device_manager : public i_Lua_save_device
 
         int get_device_n( const char* dev_name );
 
+        /// @brief Сообщение о нарушении инварианта диапазона типа в момент
+        /// добавления устройства. add_io_device только дописывает устройство
+        /// в конец, поэтому инвариант проверяется индуктивно: по непрерыв-
+        /// ности диапазона и по новому имени относительно последнего имени
+        /// типа.
+        ///
+        /// @param dev_type Тип добавляемого устройства.
+        /// @param dev_name Имя добавляемого устройства.
+        /// @param new_dev_index Индекс, под которым устройство будет добавлено.
+        void check_range_addition( int dev_type, const char* dev_name,
+            int new_dev_index );
+
         std::vector< device* > project_devices; ///< Все устройства.
 
         /// @brief Единственный экземпляр класса.
