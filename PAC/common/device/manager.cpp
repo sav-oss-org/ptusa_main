@@ -1,3 +1,5 @@
+#include <algorithm>
+
 #include "fmt/format.h"
 
 #include "manager.h"
@@ -1502,10 +1504,46 @@ io_device* device_manager::add_io_device( int dev_type, int dev_sub_type,
             dev_types_ranges[ dev_type ].start_pos = new_dev_index;
             is_first_device[ dev_type ] = 1;
             }
+        check_range_addition( dev_type, dev_name, static_cast< int >( new_dev_index ) );
         dev_types_ranges[ dev_type ].end_pos = new_dev_index;
         }
 
     return new_io_device;
+    }
+//-----------------------------------------------------------------------------
+void device_manager::check_range_addition( int dev_type, const char* dev_name,
+    int new_dev_index )
+    {
+    if ( 0 == is_first_device[ dev_type ] )
+        {
+        return; // Первое устройство этого типа: нарушать нечего.
+        }
+
+    const auto prev_n = dev_types_ranges[ dev_type ].end_pos;
+
+    if ( prev_n < 0 ||
+        prev_n >= static_cast< int >( project_devices.size() ) )
+        {
+        return; // Первое в типе устройство либо remove_device сдвинул
+                // project_devices: учёт диапазонов устарел, инвариант
+                // проверит финишная проверка.
+        }
+
+    if ( new_dev_index != prev_n + 1 )
+        {
+        G_LOG->alert( "Диапазон устройств типа %s прерван: устройство '%s' "
+            "добавляется после устройств другого типа.",
+            device::DEV_NAMES[ dev_type ], dev_name );
+        return;
+        }
+
+    if ( 0 < strcmp( project_devices[ prev_n ]->get_name(), dev_name ) )
+        {
+        G_LOG->alert( "Имена типа %s не упорядочены по strcmp: "
+            "'%s' предшествует '%s'.",
+            device::DEV_NAMES[ dev_type ],
+            project_devices[ prev_n ]->get_name(), dev_name );
+        }
     }
 //-----------------------------------------------------------------------------
 void device_manager::clear_io_devices()
@@ -1529,6 +1567,63 @@ void device_manager::clear_io_devices()
     valve::clear_v_bistable();
 
     G_ERRORS_MANAGER->clear();
+    }
+//-----------------------------------------------------------------------------
+int device_manager::check_devices_invariant()
+    {
+    // Диапазон устройств каждого типа задаётся порядком добавления
+    // add_io_device. Проверка выполняется один раз по завершении
+    // загрузки, чтобы нарушение порядка имён превращалось в явную
+    // ошибку загрузки, а не в ложное «not found» внутри get_device_n.
+    for ( auto dev_type = static_cast< int >( device::DT_V );
+        dev_type < device::C_DEVICE_TYPE_CNT; ++dev_type )
+        {
+        const auto start = dev_types_ranges[ dev_type ].start_pos;
+        const auto end = dev_types_ranges[ dev_type ].end_pos;
+
+        if ( -1 == start )
+            {
+            continue; // Устройств этого типа нет.
+            }
+
+        const auto type = static_cast< device::DEVICE_TYPE >( dev_type );
+        const auto first = project_devices.begin() + start;
+        const auto last = project_devices.begin() + end + 1;
+
+        const auto broken = std::find_if_not( first, last,
+            [ type ]( const device* dev )
+            {
+            return dev->get_type() == type;
+            } );
+
+        if ( broken != last )
+            {
+            G_LOG->alert( "Диапазон устройств типа %s прерван на индексе %d: "
+                "там устройство '%s' типа %s.",
+                device::DEV_NAMES[ dev_type ],
+                static_cast< int >( broken - project_devices.begin() ),
+                ( *broken )->get_name(), ( *broken )->get_type_str() );
+            return 1;
+            }
+
+        const auto violation = std::adjacent_find( first, last,
+            []( const device* lhs, const device* rhs )
+            {
+            return 0 < strcmp( lhs->get_name(), rhs->get_name() );
+            } );
+
+        if ( violation != last )
+            {
+            G_LOG->alert( "Имена типа %s не упорядочены по strcmp: "
+                "'%s' предшествует '%s'.",
+                device::DEV_NAMES[ dev_type ],
+                ( *violation )->get_name(),
+                ( *( violation + 1 ) )->get_name() );
+            return 1;
+            }
+        }
+
+    return 0;
     }
 //-----------------------------------------------------------------------------
 int device_manager::init_params()
@@ -1565,6 +1660,7 @@ int device_manager::add_device( device* new_device, device::DEVICE_TYPE dev_type
             dev_types_ranges[ dev_type ].start_pos = new_dev_index;
             is_first_device[ dev_type ] = 1;
             }
+        check_range_addition( dev_type, new_device->get_name(), static_cast< int >( new_dev_index ) );
         dev_types_ranges[ dev_type ].end_pos = new_dev_index;
         }
     else
