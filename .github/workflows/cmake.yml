@@ -1068,6 +1068,37 @@ jobs:
             post "SonarCloud Code Analysis" \
               "Workflow-only change, no sources to analyze"
           fi
+  # The merge queue needs its own answer for the commit-check
+  # context: the gate lives in commit-check.yml, that workflow
+  # deliberately has no merge_group trigger, and a skipped run
+  # of it would report the commit-check name as skipped and
+  # shadow this very status. The queue already refuses to
+  # enqueue a pull request whose commit-check run is not green
+  # or skipped, and every group commit only replays those same
+  # pull-request commits on top of the base, so the passing
+  # status here re-states the pull-request gate instead of
+  # bypassing it. Every other required context is already
+  # reported by the matrix or the Sonar workflow behind the
+  # same merge_group event.
+  merge-queue-commit-check:
+    name: Report commit-check for the merge queue
+    if: github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - name: Post passing commit-check status
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.head_sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: >-
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA"
+          -f state=success
+          -f context=commit-check
+          -f description="Pull-request commits already checked before enqueue"
+          -f target_url="$RUN_URL"
   # Cutting a release starts here: every master push extracts the
   # project() version from CMakeLists.txt and, when no release
   # carries that name yet, drafts a release. GitHub creates the
