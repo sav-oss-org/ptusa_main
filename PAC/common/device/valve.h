@@ -109,6 +109,8 @@ class valve : public digital_io_device
             V_ON = 1,         ///< Включен.
             V_OFF = 0,        ///< Выключен.
 
+            V_PULSE = 4,      ///< Импульс очистки (ThinkTop V50).
+
             V_STOP = 5,       ///< Остановлен.
             };
 
@@ -692,7 +694,9 @@ static_assert( sizeof( alfalaval_iol_valve_in_data ) == 4,
 #pragma pack(push,1)
 struct alfalaval_iol_valve_out_data_swapped
     {
-    uint8_t unused1 : 4;
+    uint8_t unused0 : 2;
+    bool    pulse   : 1;   // Cleaning pulse trigger (ThinkTop V50).
+    uint8_t unused3 : 1;
     bool    sv1     : 1;   // Main valve activation.
     bool    sv2     : 1;   // Upper seat lift activation.
     bool    sv3     : 1;   // Lower Seat Push energized position.
@@ -803,6 +807,22 @@ class valve_iolink_shut_off_thinktop : public valve
         alfalaval_iol_valve_in_data in_info{};
         static alfalaval_iol_valve_out_data_swapped stub_out_info;
         alfalaval_iol_valve_out_data_swapped* out_info = &stub_out_info;
+
+        /// @brief Снимает импульс очистки седел ThinkTop V50 после
+        /// минимальной выдержки, если циклические команды промывки
+        /// окна его не обновляют. Вызывается из evaluate_io.
+        void update_seat_pulse();
+
+        /// @brief Немедленно снимает импульс очистки и разблокирует
+        /// перезапуск на следующем шаге промывки.
+        void stop_seat_pulse();
+
+        // Минимальная длительность импульса очистки по IODD ThinkTop.
+        static constexpr uint32_t PULSE_HOLD_MS = 500;
+
+        bool pulse_armed = false;
+        uint32_t pulse_start_time = 0;
+        uint32_t pulse_last_cmd_time = 0;
 
         bool blink = false;     //Visual indication
 

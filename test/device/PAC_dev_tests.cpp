@@ -1,5 +1,6 @@
 #include "PAC_dev_tests.h"
 #include "uni_bus_coupler_io.h"
+#include "../scoped_fake_clock.h"
 
 #include <cstring>
 #include <iomanip>
@@ -4347,6 +4348,97 @@ TEST( valve_iolink_shut_off_thinktop, cyclic_on_does_not_restart_switch_timer )
     valve_iolink_shut_off_thinktop_testable V1( "V1" );
     checkCyclicCommandDoesNotRestartSwitchTimer( V1,
         []( valve_iolink_shut_off_thinktop& dev ) { dev.on(); } );
+    }
+
+
+TEST( valve_iolink_shut_off_thinktop, seat_pulse_washes_once_per_step )
+    {
+    scoped_fake_clock vclock;
+    valve_iolink_shut_off_thinktop V1( "V1" );
+    G_PAC_INFO()->emulation_off();
+
+    // Детерминированное начало: стаб выходных данных у класса статический.
+    V1.set_state( valve::V_OFF );
+    EXPECT_FALSE( V1.out_info->pulse );
+    EXPECT_FALSE( V1.out_info->sv1 );
+
+    // Первая команда поднимает бит импульса, не трогая SV1.
+    V1.set_state( valve::V_PULSE );
+    EXPECT_TRUE( V1.out_info->pulse );
+    EXPECT_FALSE( V1.out_info->sv1 );
+
+    // Циклические вызовы окна промывки держат бит, но не перезапускают
+    // выдержку шага.
+    for ( int i = 0; i < 5; i++ )
+        {
+        vclock.advance( 50 );
+        V1.set_state( valve::V_UPPER_SEAT );
+        EXPECT_TRUE( V1.out_info->pulse );
+        }
+
+    // Команды ещё приходят: окно активно, бит не снимается.
+    vclock.advance( 400 );
+    V1.update_seat_pulse();
+    EXPECT_TRUE( V1.out_info->pulse );
+
+    // Окно закончилось: бит снимается после минимальной выдержки от
+    // первой команды шага, а не от последнего цикла.
+    vclock.advance( 150 );
+    V1.update_seat_pulse();
+    EXPECT_FALSE( V1.out_info->pulse );
+
+    // Новый шаг - новый передний фронт.
+    V1.set_state( valve::V_PULSE );
+    EXPECT_TRUE( V1.out_info->pulse );
+
+    // Неимпульсная команда снимает бит немедленно и перезапускает шаг.
+    V1.set_state( valve::V_OFF );
+    EXPECT_FALSE( V1.out_info->pulse );
+    EXPECT_FALSE( V1.out_info->sv1 );
+
+    V1.set_state( valve::V_ON );
+    EXPECT_TRUE( V1.out_info->sv1 );
+
+    V1.set_state( valve::V_PULSE );
+    EXPECT_TRUE( V1.out_info->pulse );
+    EXPECT_TRUE( V1.out_info->sv1 );
+
+    G_PAC_INFO()->emulation_on();
+    }
+
+TEST( valve_iolink_shut_off_thinktop, seat_pulse_held_while_window_active )
+    {
+    scoped_fake_clock vclock;
+    valve_iolink_shut_off_thinktop V1( "V1" );
+    G_PAC_INFO()->emulation_off();
+
+    // Детерминированное начало: стаб выходных данных у класса статический.
+    V1.set_state( valve::V_OFF );
+    EXPECT_FALSE( V1.out_info->pulse );
+
+    V1.set_state( valve::V_LOWER_SEAT );
+    EXPECT_TRUE( V1.out_info->pulse );
+
+    // Пока команды окна приходят, бит держится и после минимальной
+    // выдержки: импульс активен на всё время окна.
+    for ( int i = 0; i < 4; i++ )
+        {
+        vclock.advance( 450 );
+        V1.set_state( valve::V_LOWER_SEAT );
+        V1.update_seat_pulse();
+        EXPECT_TRUE( V1.out_info->pulse );
+        }
+
+    // Без команд импульс снимается.
+    vclock.advance( 550 );
+    V1.update_seat_pulse();
+    EXPECT_FALSE( V1.out_info->pulse );
+
+    // После снятия шаг снова доступен для промывки.
+    V1.set_state( valve::V_LOWER_SEAT );
+    EXPECT_TRUE( V1.out_info->pulse );
+
+    G_PAC_INFO()->emulation_on();
     }
 
 
