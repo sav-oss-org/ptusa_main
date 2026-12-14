@@ -2071,6 +2071,8 @@ void valve_iolink_shut_off_thinktop::evaluate_io()
             ( (char*)out_info + extra_offset );
         }
 
+    update_seat_pulse();
+
     auto data = (char*)get_AI_data(
         static_cast<u_int>( CONSTANTS::C_AI_INDEX ) );
     auto buff = (char*)&in_info;
@@ -2225,17 +2227,58 @@ void valve_iolink_shut_off_thinktop::direct_set_state( int new_state )
 
     switch ( new_state )
         {
+        case V_PULSE:
+        case V_UPPER_SEAT:
+        case V_LOWER_SEAT:
+            // ThinkTop V50 моет седло по переднему фронту импульса,
+            // а окно промывки вызывает set_state каждый цикл, поэтому
+            // взводим импульс один раз за шаг и SV1 не трогаем (#1685).
+            if ( !pulse_armed )
+                {
+                pulse_armed = true;
+                pulse_start_time = get_millisec();
+                }
+            pulse_last_cmd_time = get_millisec();
+            out_info->pulse = true;
+            break;
+
         case V_OFF:
+            stop_seat_pulse();
             direct_off();
             break;
 
         case V_ON:
+            stop_seat_pulse();
             direct_on();
             break;
 
         default:
+            stop_seat_pulse();
             direct_on();
             break;
+        }
+    }
+//-----------------------------------------------------------------------------
+void valve_iolink_shut_off_thinktop::stop_seat_pulse()
+    {
+    pulse_armed = false;
+    out_info->pulse = false;
+    }
+//-----------------------------------------------------------------------------
+void valve_iolink_shut_off_thinktop::update_seat_pulse()
+    {
+    // При ошибке модуля evaluate_io оставляет out_info пустым.
+    if ( !out_info || !out_info->pulse ) return;
+
+    // Снимаем импульс, когда он выдержан не меньше минимума и команды
+    // промывки текущего окна его не обновляли; блокировка остаётся
+    // взведённой, чтобы циклический вызов не запустил вторую промывку
+    // за тот же шаг (#1685).
+    if ( get_delta_millisec( pulse_start_time ) >= PULSE_HOLD_MS &&
+        get_delta_millisec( pulse_last_cmd_time ) >= PULSE_HOLD_MS )
+        {
+        out_info->pulse = false;
+        pulse_armed = false;
         }
     }
 //-----------------------------------------------------------------------------
