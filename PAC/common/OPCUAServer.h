@@ -1,5 +1,7 @@
 #pragma once
 
+#include <string>
+
 #include <open62541/plugin/log_stdout.h>
 #include <open62541/server.h>
 #include <open62541/server_config_default.h>
@@ -14,7 +16,23 @@ class OPCUA_server
     public:
         static OPCUA_server& get_instance();
 
-        void init( short int port = 4841 );
+        UA_StatusCode init( short int port = 4841 );
+
+        /// @brief Set user name and password required from OPC UA clients.
+        ///
+        /// Empty user name allows anonymous connections. Credentials must be
+        /// set before init(), otherwise they apply after the server restart.
+        ///
+        /// @param user - user name required from clients.
+        /// @param user_password - password required from clients.
+        void set_credentials( const std::string& user,
+            const std::string& user_password );
+
+        /// @brief User name required from OPC UA clients.
+        const std::string& get_user() const;
+
+        /// @brief Password required from OPC UA clients.
+        const std::string& get_password() const;
 
         void create_dev_objects();
 
@@ -28,7 +46,9 @@ class OPCUA_server
 
         virtual UA_StatusCode init_all_and_start()
             {
-            init();
+            if ( auto status = init(); status != UA_STATUSCODE_GOOD )
+                return status;
+
             create_dev_objects();
             create_PAC_info();
 
@@ -110,6 +130,9 @@ class OPCUA_server
         void add_device_methods( const UA_NodeId& deviceId, device* dev );
 
         UA_Server* server = nullptr;
+
+        std::string user;     // User name required from clients.
+        std::string password; // Password required from clients.
 
         bool is_dev_objects_created = false;
         bool is_PAC_info_created = false;
