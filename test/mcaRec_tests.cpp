@@ -208,6 +208,23 @@ TEST( RecipePathValidation, SaveReportsOpenFailure )
     EXPECT_EQ( 1, lineMgr.SaveToFile( "blocked.bin" ) );
     }
 
+TEST( RecipePathValidation, RejectsNonRegularLeaves )
+    {
+    RunDirGuard guard { "mcaRec_nonregular" };
+
+    // An existing directory leaf is refused by the path
+    // validation before any open, on every platform, so
+    // neither save nor load reaches the file system call.
+    std::filesystem::create_directory( "blocked.bin" );
+    ExpectRejectedRecipeName( "blocked.bin" );
+
+    auto lineNo = 1;
+    TRecipeManager lineMgr( lineNo );
+    EXPECT_EQ( 1, lineMgr.SaveToFile( "blocked.bin" ) );
+    EXPECT_EQ( 1, lineMgr.LoadFromFile( "blocked.bin" ) );
+    EXPECT_TRUE( std::filesystem::is_directory( "blocked.bin" ) );
+    }
+
 TEST( RecipePathValidation, ManagersRefuseUnsafeFileNames )
     {
     RunDirGuard guard { "mcaRec_unsafe" };

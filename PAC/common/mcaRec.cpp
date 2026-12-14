@@ -5,6 +5,7 @@
 #endif
 
 #include "mcaRec.h"
+#include "data_path.h"
 #include "device/device.h"
 #include "cip_tech_def.h"
 #include "log.h"
@@ -16,86 +17,20 @@
 #ifdef PAC_PLCNEXT
 #include <cerrno>
 #include <cstring>
-#include <fcntl.h>
 #include <unistd.h>
 
 #include <sys/stat.h>
-
-#include <cstdlib>
-#include <string>
-using namespace std::string_literals;
 #endif
 
 #include "utf2cp1251.h"
 
-#include <cctype>
 #include <cerrno>
 #include <cstdio>
 #include <cstring>
-#include <filesystem>
 #include <string>
-#include <system_error>
 
 namespace
 {
-
-/// Emits the rejection diagnostic for an external recipe name.
-void RejectRecipeFileName( const char* reason )
-{
-    G_LOG->error( "mcaRec: recipe file name rejected: %s.", reason );
-}
-
-/// Checks lexically that composedPath stays inside rootPath.
-/// absolute() and relative() consult the current working
-/// directory, so no existing file is required here.
-bool IsInsideRoot( const std::filesystem::path& rootPath,
-    const std::filesystem::path& composedPath )
-{
-    std::error_code ec;
-    const std::filesystem::path rootAbs{ std::filesystem::absolute(
-        rootPath, ec ) };
-    if ( ec )
-        {
-        return false;
-        }
-    const std::filesystem::path composedAbs{
-        std::filesystem::absolute( composedPath, ec ) };
-    const std::filesystem::path inside{ std::filesystem::relative(
-        composedAbs, rootAbs, ec ) };
-    return !ec && !inside.empty()
-        && !( inside.begin() != inside.end()
-            && *inside.begin() == std::filesystem::path{ ".." } );
-}
-
-#ifdef PAC_PLCNEXT
-/// Opens the validated recipe file without following a
-/// leaf symbolic link. Saves pass create as true and get a
-/// single O_RDWR | O_CREAT | O_NOFOLLOW open: a missing
-/// regular file is created, and a leaf replaced by a link
-/// fails with ELOOP instead of colliding on O_EXCL with a
-/// regular file created by another writer. Loads pass false:
-/// a missing file stays missing, as before the validation
-/// change. failed_errno, when not null, receives the errno
-/// of a failed open.
-FILE* OpenRecipeFile( const std::string& path, bool create,
-    int* failed_errno = nullptr )
-{
-    int flags{ O_RDWR | O_NOFOLLOW };
-    if ( create )
-        {
-        flags |= O_CREAT;
-        }
-    int fd{ ::open( path.c_str(), flags, 0666 ) };
-    if ( -1 == fd && nullptr != failed_errno )
-        {
-        *failed_errno = errno;
-        }
-    if ( -1 == fd ) return nullptr;
-    FILE* file{ fdopen( fd, "r+b" ) };
-    if ( nullptr == file ) ::close( fd );
-    return file;
-}
-#endif // PAC_PLCNEXT
 
 /// Writes the recipe image into a validated recipe file.
 int SaveRecipeMemoryToFile( const unsigned char* memory,
@@ -104,7 +39,7 @@ int SaveRecipeMemoryToFile( const unsigned char* memory,
     std::string fname;
     if ( !MakeSafeRecipePath( fileName, fname ) ) return 1;
 #ifdef PAC_PLCNEXT
-    FILE* memFile = OpenRecipeFile( fname, true );
+    FILE* memFile = OpenDataFile( fname, true );
 #else
     FILE* memFile = fopen( fname.c_str(), "r+b" );
     if ( nullptr == memFile )
@@ -152,7 +87,7 @@ int LoadRecipeMemoryFromFile( unsigned char* memory,
         }
 #ifdef PAC_PLCNEXT
     int open_errno{ 0 };
-    FILE* memFile = OpenRecipeFile( path, false, &open_errno );
+    FILE* memFile = OpenDataFile( path, false, &open_errno );
     if ( nullptr == memFile && ENOENT != open_errno )
         {
         // Refused open, for example ELOOP on a leaf replaced
@@ -181,120 +116,11 @@ int LoadRecipeMemoryFromFile( unsigned char* memory,
 
 bool MakeSafeRecipePath( const char* fileName, std::string& path )
 {
-    path.clear();
-    if ( nullptr == fileName || '\0' == fileName[ 0 ] )
-        {
-        RejectRecipeFileName( "the name is empty" );
-        return false;
-        }
-    const std::string name{ fileName };
-    if ( std::string::npos != name.find_first_of( "/\\:" ) )
-        {
-        RejectRecipeFileName(
-            "the name contains a path separator or a drive" );
-        return false;
-        }
-    if ( std::string::npos != name.find( ".." ) )
-        {
-        RejectRecipeFileName(
-            "the name contains a parent directory traversal" );
-        return false;
-        }
-    if ( name == "." )
-        {
-        RejectRecipeFileName(
-            "the name refers to the directory itself" );
-        return false;
-        }
-#ifdef _WIN32
-    // Windows resolves reserved device names to devices,
-    // not files, even with an extension, so a plain-looking
-    // leaf still leaves the file system.
-    if ( IsReservedWindowsDeviceName( name ) )
-        {
-        RejectRecipeFileName(
-            "the name is a reserved Windows device name" );
-        return false;
-        }
-#endif // _WIN32
-#ifdef PAC_PLCNEXT
-    const char* rootText{ "/opt/main/" };
-#else
-    const char* rootText{ "" };
-#endif // PAC_PLCNEXT
-    // Rebuild the path from the last component only, then
-    // normalize it, so that no directory component of the
-    // external name can reach the file system calls.
-    const std::filesystem::path leaf{
-        std::filesystem::path{ name }.filename().lexically_normal() };
-    if ( leaf.empty() || leaf.string() != name )
-        {
-        RejectRecipeFileName(
-            "the name is not a plain file name" );
-        return false;
-        }
-    const std::filesystem::path rootPath{
-        std::filesystem::path{ rootText }.lexically_normal() };
-    const std::filesystem::path rootBase{ rootPath.empty()
-        ? std::filesystem::path{ "." } : rootPath };
-    const std::filesystem::path composedPath{
-        ( rootBase / leaf ).lexically_normal() };
-    if ( !IsInsideRoot( rootBase, composedPath ) )
-        {
-        RejectRecipeFileName(
-            "the resulting path escapes the recipe root" );
-        return false;
-        }
-    std::error_code sec;
-    const bool leaf_is_link{ std::filesystem::is_symlink(
-        composedPath, sec ) };
-    // Only the missing leaf of a new save is an expected
-    // inspection miss; any other error leaves the symlink
-    // check inconclusive, so the name is refused instead
-    // of being opened through a link that escaped notice.
-    if ( sec
-        && std::errc::no_such_file_or_directory != sec )
-        {
-        RejectRecipeFileName(
-            "the symbolic link check failed" );
-        return false;
-        }
-    if ( leaf_is_link )
-        {
-        RejectRecipeFileName( "the name is a symbolic link" );
-        return false;
-        }
-    path = composedPath.generic_string();
-    return true;
-}
-
-bool IsReservedWindowsDeviceName( const std::string& fileName )
-{
-    static const char* const reserved_names[]
-        { "con", "prn", "aux", "nul",
-          "com1", "com2", "com3", "com4", "com5",
-          "com6", "com7", "com8", "com9",
-          "lpt1", "lpt2", "lpt3", "lpt4", "lpt5",
-          "lpt6", "lpt7", "lpt8", "lpt9" };
-    std::string base{ fileName.substr( 0, fileName.find( '.' ) ) };
-    while ( !base.empty()
-        && ( ' ' == base.back() || '.' == base.back() ) )
-        {
-        base.pop_back();
-        }
-    for ( char& c : base )
-        {
-        c = static_cast< char >(
-            std::tolower( static_cast< unsigned char >( c ) ) );
-        }
-    for ( const char* reserved : reserved_names )
-        {
-        if ( base == reserved )
-            {
-            return true;
-            }
-        }
-    return false;
+    // The name validation and the data root moved to
+    // data_path.cpp so the statistics files share the safe
+    // path machinery (#1684). This wrapper keeps the recipe
+    // API and labels the rejection logs.
+    return MakeSafeDataPath( fileName, path, "recipe" );
 }
 
 int TRecipeManager::startRecipeBlock = 0;
