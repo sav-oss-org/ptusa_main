@@ -11,5 +11,4 @@
 # GitHub honors the file automatically in blame views.
 
 # Big-bang clang-format run of all C and C++ sources, PR #1511.
-# Before merging this pull request, replace this note with the
-# full 40-character SHA-1 of the squash-merge commit of #1511.
+b02d1553350aa500aba6aca063f24ec30e839f06
