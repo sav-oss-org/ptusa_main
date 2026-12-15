@@ -25,8 +25,13 @@ if(GIT_FOUND AND EXISTS "${PTUSA_GIT_DIR}")
         set(PTUSA_GIT_SHA "unknown")
     endif()
 
+    # Only tracked changes count: untracked leftovers such as the
+    # ccache archive that CI downloads into the workspace root must
+    # not turn an otherwise clean release checkout into a dirty one
+    # (issue #1687).
     execute_process(
         COMMAND "${GIT_EXECUTABLE}" status --porcelain
+            --untracked-files=no
         WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
         OUTPUT_VARIABLE git_status
         ERROR_QUIET RESULT_VARIABLE status_result)
@@ -129,7 +134,15 @@ if(NOT PTUSA_REPO_URL STREQUAL "")
     endif()
 endif()
 
-set(PTUSA_BUILD_ID "${PROJECT_VERSION}+${PTUSA_GIT_SHA}")
+# An exact tagged release carries the bare version, like the gh CLI
+# does; only other builds append the commit label (issue #1687). The
+# dirty marker stays in both cases because modified sources are not
+# what the tag stands for.
+if(PTUSA_GIT_TAG STREQUAL "")
+    set(PTUSA_BUILD_ID "${PROJECT_VERSION}+${PTUSA_GIT_SHA}")
+else()
+    set(PTUSA_BUILD_ID "${PROJECT_VERSION}")
+endif()
 if(PTUSA_GIT_DIRTY)
     string(APPEND PTUSA_BUILD_ID "-dirty")
 endif()

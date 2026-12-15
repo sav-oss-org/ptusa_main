@@ -6,8 +6,10 @@
 // rebuilds that single translation unit.
 
 #define PTUSA_PROJECT_NAME "@PROJECT_NAME@"
+#define PTUSA_BUILD_ID "@PTUSA_BUILD_ID@"
 #define PTUSA_GIT_SHA "@PTUSA_GIT_SHA@"
 #define PTUSA_GIT_REF "@PTUSA_GIT_REF@"
+#define PTUSA_GIT_TAG "@PTUSA_GIT_TAG@"
 #define PTUSA_GIT_DIRTY @PTUSA_GIT_DIRTY@
 #define PTUSA_BUILD_DATE "@PTUSA_BUILD_DATE@"
 #define PTUSA_INFO_URL "@PTUSA_INFO_URL@"
