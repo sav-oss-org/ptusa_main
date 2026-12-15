@@ -1,0 +1,14 @@
+# Revisions that git blame should skip.
+#
+# Each entry is the full 40-character SHA-1 of a merge or
+# squash-merge commit whose diff is whitespace-only, one SHA
+# per line. Comment lines start with a hash.
+#
+# Local clones enable the file with:
+#
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs
+#
+# GitHub honors the file automatically in blame views.
+
+# Big-bang clang-format run of all C and C++ sources, PR #1511.
+b02d1553350aa500aba6aca063f24ec30e839f06
