@@ -19,35 +19,35 @@
 /// does not move timer expiry while its subhook is installed.
 class scoped_fake_clock
     {
-public:
-    explicit scoped_fake_clock( uint32_t start_ms = 1'000'000 )
-        : now_ms( start_ms )
-        {
-        active = this;
-        set_millisec_source( [] { return active->now_ms; } );
-        }
+    public:
+        explicit scoped_fake_clock( uint32_t start_ms = 1'000'000 ) :
+            now_ms( start_ms )
+            {
+            active = this;
+            set_millisec_source( [] { return active->now_ms; } );
+            }
 
-    ~scoped_fake_clock()
-        {
-        set_millisec_source( nullptr );
-        active = {};
-        }
+        ~scoped_fake_clock()
+            {
+            set_millisec_source( nullptr );
+            active = {};
+            }
 
-    scoped_fake_clock( const scoped_fake_clock& ) = delete;
-    scoped_fake_clock& operator=( const scoped_fake_clock& ) = delete;
+        scoped_fake_clock( const scoped_fake_clock& ) = delete;
+        scoped_fake_clock& operator=( const scoped_fake_clock& ) = delete;
 
-    /// Move the virtual clock forward by the given milliseconds.
-    void advance( uint32_t delta_ms )
-        {
-        now_ms += delta_ms;
-        }
+        /// Move the virtual clock forward by the given milliseconds.
+        void advance( uint32_t delta_ms )
+            {
+            now_ms += delta_ms;
+            }
 
-    uint32_t now() const
-        {
-        return now_ms;
-        }
+        uint32_t now() const
+            {
+            return now_ms;
+            }
 
-private:
-    static inline scoped_fake_clock* active {};
-    uint32_t now_ms {};
+    private:
+        static inline scoped_fake_clock* active{};
+        uint32_t now_ms{};
     };
