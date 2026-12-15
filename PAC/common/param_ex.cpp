@@ -167,13 +167,17 @@ void params_manager::reset_to_default( void( *custom_init_params_function )( ),
 
     if ( auto_init_params )
         {
+        // Параметры устройств из описания main.io задаются до параметров
+        // технологических объектов: init_params() объектов вызывает
+        // пользовательскую user_init_params(), значения которой не должны
+        // перезаписываться (#1391).
+        G_DEVICE_MANAGER()->init_params();
+
 #ifndef USE_NO_TANK_COMB_DEVICE
         tech_object_manager::get_instance()->init_params();
 #endif // USE_NO_TANK_COMB_DEVICE
 
         G_ERRORS_MANAGER->reset_errors_params();
-
-        G_DEVICE_MANAGER()->init_params();
         }
 
     if ( auto_init_work_params )
