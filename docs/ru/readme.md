@@ -122,7 +122,11 @@ https://github.com/sav-oss-org/ptusa_main.git`
 указать ссылку на репозиторий и поставить галочку для рекурсивного
 клонирования.
 
-+ Microsoft Visual Studio Community 2022
++ Microsoft Visual Studio Community 2026
+
+Пресеты конфигурации `windows-VS2026-default` (Release) и
+`windows-VS2026-debug` из `CMakePresets.json` используют генератор
+`Visual Studio 18 2026`.
 
 Перед запуском проекта необходимо убедиться в том, что у вас установлен C++
 CMake tools for Windows.
@@ -142,7 +146,44 @@ CMake tools for Windows.
 
 ### Linux ###
 
-Eclipse IDE с проектом на базе CMake в Linux.
+Требования:
+
++ CMake 3.31 и выше, Ninja;
++ GCC с поддержкой C++17;
++ файлы разработки unixODBC (`sql.h`) для драйвера ODBC библиотеки `LuaSQL`,
+  например пакет `unixodbc-dev` в Debian и Ubuntu
+  (`sudo apt-get install unixodbc-dev`). Без файлов разработки unixODBC
+  сборка завершается ошибкой `sql.h: No such file or directory`.
+
+Конфигурирование и сборка проекта выполняются пресетами из
+`CMakePresets.json`:
+
+```bash
+cmake --preset linux-default
+cmake --build --preset build-linux-Release
+```
+
+Исполняемые файлы собираются в каталог `bin/build/linux-default/Release/`.
+Отладочную сборку (Debug) дают пресеты `linux-debug` и `build-linux-Debug`.
+
+Корневой каталог репозитория открывается как проект CMake в любой среде
+разработки с поддержкой CMake, например в Eclipse IDE или Qt Creator.
+
+### Запуск тестов ###
+
+Модульные тесты собираются в цель `main_test`. Тесты запускаются через CTest
+из каталога сборки, чтобы относительные пути разрешались внутри дерева
+сборки:
+
+```bash
+cd bin/build/linux-default
+ctest -C Release
+```
+
+Часть тестов выбирается фильтром, например
+`ctest -C Release -R params_manager`. Тесту `T1-PLCnext-Demo_valgrind` нужен
+установленный Valgrind. Подход к тестированию описан в документе
+[Стратегия тестирования](../test/readme.md).
 
 ## Использование набора инструментов PLCnext Technology C++ для ОС Windows ##
 
@@ -187,18 +228,31 @@ components](https://www.phoenixcontact.com/online/portal/pi?1dmy&urile=wcm%3apat
 
 ### windows ###
 
-+ После сборки и развертывания *`windows-default`* конфигурации cmake:
++ После сборки и развертывания *`windows-VS2026-default`* конфигурации cmake:
 
 ```cmd
-    bin\install\windows-default\Release\ptusa_main.exe ^
+    bin\install\windows-VS2026-default\Release\ptusa_main.exe ^
     --path demo_projects/T1-PLCnext-Demo/ ^
     --sys_path demo_projects/T1-PLCnext-Demo/sys/ ^
     --debug ^
     demo_projects/T1-PLCnext-Demo/main.plua
 ```
 
-+ Запуск проекта в Microsoft Visual Studio Community 2022: `Выбрать элемент
++ Запуск проекта в Microsoft Visual Studio Community 2026: `Выбрать элемент
 запуска -> ptusa_main.exe`.
+
+### Linux ###
+
++ После сборки и развертывания (`cmake --install bin/build/linux-default`)
+*`linux-default`* конфигурации cmake:
+
+```bash
+bin/install/linux-default/Release/ptusa_main \
+    --path demo_projects/T1-PLCnext-Demo/ \
+    --sys_path demo_projects/T1-PLCnext-Demo/sys/ \
+    --debug \
+    demo_projects/T1-PLCnext-Demo/main.plua
+```
 
 ## Документация ##
 
