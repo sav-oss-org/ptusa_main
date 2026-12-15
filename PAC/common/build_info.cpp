@@ -11,11 +11,11 @@ const char* build_info::GetBuildID()
 
 std::string build_info::GetVersionText()
     {
-    std::string text { PTUSA_PROJECT_NAME " version " };
+    std::string text{ PTUSA_PROJECT_NAME " version " };
     text += GetBuildID();
     text += " (" PTUSA_BUILD_DATE ")\n";
 
-    if ( '\0' != PTUSA_INFO_URL [ 0 ] )
+    if ( '\0' != PTUSA_INFO_URL[ 0 ] )
         {
         text += PTUSA_INFO_URL;
         text += '\n';

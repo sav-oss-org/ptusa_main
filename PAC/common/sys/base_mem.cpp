@@ -1,6 +1,5 @@
-#if !defined WIN_OS && \
-    !( defined LINUX_OS && defined PAC_PC ) && \
-	!( defined LINUX_OS && defined PAC_PLCNEXT )
+#if !defined WIN_OS && !( defined LINUX_OS && defined PAC_PC ) && \
+    !( defined LINUX_OS && defined PAC_PLCNEXT )
 #error You must define OS!
 #endif
 
@@ -23,7 +22,7 @@
 #endif
 
 namespace
-{
+    {
     /// Абсолютный вид пути на момент обращения: относительный путь
     /// разрешается относительно текущего каталога процесса, абсолютный
     /// возвращается как есть (#1689).
@@ -37,7 +36,7 @@ namespace
             }
         return resolved.lexically_normal();
         }
-}
+    }
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 SRAM::SRAM( const std::filesystem::path& file_name, u_int size ) :
@@ -76,9 +75,10 @@ void SRAM::ensure_storage_dir()
         std::filesystem::create_directories( directory, ec );
         if ( ec )
             {
-            G_LOG->error( "SRAM() - ERROR: Can't create storage directory"
-                " (%s) : %s.\n", directory.string().c_str(),
-                strerror( ec.value() ) );
+            G_LOG->error(
+                "SRAM() - ERROR: Can't create storage directory"
+                " (%s) : %s.\n",
+                directory.string().c_str(), strerror( ec.value() ) );
             return;
             }
 
@@ -91,8 +91,7 @@ void SRAM::ensure_storage_dir()
 #ifdef WIN_OS
     if ( _access( directory.string().c_str(), 2 ) != 0 )
         {
-        G_LOG->error(
-            "SRAM() - ERROR: Can't write to storage directory (%s).",
+        G_LOG->error( "SRAM() - ERROR: Can't write to storage directory (%s).",
             directory.string().c_str() );
         }
 #else
@@ -104,9 +103,9 @@ void SRAM::ensure_storage_dir()
 
         G_LOG->error(
             "SRAM() - ERROR: Can't write to storage directory (%s) : %s"
-            " (uid=%d, gid=%d).\n", directory.string().c_str(),
-            strerror( err ), static_cast<int>( geteuid() ),
-            static_cast<int>( getegid() ) );
+            " (uid=%d, gid=%d).\n",
+            directory.string().c_str(), strerror( err ),
+            static_cast<int>( geteuid() ), static_cast<int>( getegid() ) );
         }
 #endif // WIN_OS
     }
@@ -130,14 +129,13 @@ int SRAM::load_data()
 
     if ( std::error_code ec; !std::filesystem::exists( path, ec ) )
         {
-        G_LOG->notice( "SRAM() - File (%s) not found.",
-            path.string().c_str() );
+        G_LOG->notice( "SRAM() - File (%s) not found.", path.string().c_str() );
         return 1;
         }
     else
         {
-        G_LOG->notice( "SRAM() - File (%s) found, loading.",
-            path.string().c_str() );
+        G_LOG->notice(
+            "SRAM() - File (%s) found, loading.", path.string().c_str() );
         auto f = fopen( path.string().c_str(), "rb" );
 
         if ( f )
@@ -166,8 +164,7 @@ int SRAM::load_data()
             }
         else
             {
-            G_LOG->error(
-                "SRAM() - ERROR: Can't open device (%s) : %s.\n",
+            G_LOG->error( "SRAM() - ERROR: Can't open device (%s) : %s.\n",
                 path.string().c_str(), strerror( errno ) );
             return 2;
             }
@@ -215,8 +212,8 @@ int SRAM::safe_save()
             error_logged = true;
             }
 
-        last_error_msg = "cannot create temporary file ("
-            + temp_path.string() + ") : " + strerror( err );
+        last_error_msg = "cannot create temporary file (" + temp_path.string() +
+                         ") : " + strerror( err );
 
         return 1;
         }
@@ -227,15 +224,13 @@ int SRAM::safe_save()
         error_logged = false;
 
         if ( auto res =
-            fwrite( get_data(), sizeof( std::byte ), get_size(), temp );
+                 fwrite( get_data(), sizeof( std::byte ), get_size(), temp );
             res != get_size() )
             {
             // Формируем текст о частичной записи один раз:
             // он идёт и в лог, и наружу через get_last_error().
-            last_error_msg =
-                "write error: wrote " + std::to_string( res )
-                + " of " + std::to_string( get_size() )
-                + " bytes";
+            last_error_msg = "write error: wrote " + std::to_string( res ) +
+                             " of " + std::to_string( get_size() ) + " bytes";
             G_LOG->error( "SRAM() - ERROR: fwrite (%s): %s",
                 temp_path.string().c_str(), last_error_msg.c_str() );
             fclose( temp );
@@ -262,8 +257,7 @@ int SRAM::safe_save()
                     "SRAM() - ERROR: FlushFileBuffers (%s) failed (%lu).",
                     path.string().c_str(), GetLastError() );
 
-                last_error_msg =
-                    "flush of the temporary file failed";
+                last_error_msg = "flush of the temporary file failed";
 
                 fclose( temp );
                 return 2;
@@ -288,12 +282,12 @@ int SRAM::safe_save()
                 temp_path.string().c_str(), path.string().c_str(),
                 ec.message().c_str() );
             last_error_msg =
-                "cannot replace the parameters file : "
-                + ec.message();
+                "cannot replace the parameters file : " + ec.message();
             return 3;
             }
 
-        if ( auto dir = open( temp_path.parent_path().string().c_str(), O_RDONLY );
+        if ( auto dir =
+                 open( temp_path.parent_path().string().c_str(), O_RDONLY );
             dir != -1 )
             {
             fsync( dir );
@@ -304,11 +298,12 @@ int SRAM::safe_save()
         if ( G_DEBUG )
             {
             auto end = std::chrono::high_resolution_clock::now();
-            const auto duration = std::chrono::duration_cast<
-                std::chrono::microseconds>( end - start ).count();
+            const auto duration =
+                std::chrono::duration_cast< std::chrono::microseconds>(
+                    end - start )
+                    .count();
             G_LOG->debug( "SRAM::safe_save() - write time: %lld us (%s).",
-                static_cast<long long>( duration ),
-                path.string().c_str() );
+                static_cast<long long>( duration ), path.string().c_str() );
             }
         }
 

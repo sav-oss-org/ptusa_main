@@ -74,61 +74,65 @@ TEST( TRecipeManager, NullifyRecipe )
     }
 
 namespace
-{
-
-/// Checks that the helper rejects the name and clears output.
-void ExpectRejectedRecipeName( const char* name )
     {
-    std::string path{ "sentinel" };
-    EXPECT_FALSE( MakeSafeRecipePath( name, path ) ) << name;
-    EXPECT_TRUE( path.empty() ) << name;
-    }
 
-/// Reads the whole file as text for content comparisons.
-std::string ReadTextFile( const std::string& path )
-    {
-    std::ifstream file { path, std::ios::binary };
-    return std::string { std::istreambuf_iterator< char >( file ),
-        std::istreambuf_iterator< char >() };
-    }
-
-/// Runs the test body in an isolated working directory below
-/// the ctest directory. The destructor restores the previous
-/// path and removes only the directory created by the helper.
-class RunDirGuard
-    {
-public:
-    explicit RunDirGuard( const std::string& name )
-        : m_previous { std::filesystem::current_path() }
+    /// Checks that the helper rejects the name and clears output.
+    void ExpectRejectedRecipeName( const char* name )
         {
-        const auto salt { std::chrono::steady_clock::now()
-            .time_since_epoch().count() };
-        m_tag = "ptusa_" + name + "_" + std::to_string( salt );
-        m_runDir = m_previous / m_tag;
-        std::filesystem::create_directories( m_runDir );
-        std::filesystem::current_path( m_runDir );
+        std::string path{ "sentinel" };
+        EXPECT_FALSE( MakeSafeRecipePath( name, path ) ) << name;
+        EXPECT_TRUE( path.empty() ) << name;
         }
 
-    /// Unique tag shared by files placed next to the run
-    /// directory, so runs never reuse parent-level names.
-    const std::string& tag() const { return m_tag; }
-
-    ~RunDirGuard()
+    /// Reads the whole file as text for content comparisons.
+    std::string ReadTextFile( const std::string& path )
         {
-        std::filesystem::current_path( m_previous );
-        std::error_code ec;
-        std::filesystem::remove_all( m_runDir, ec );
+        std::ifstream file{ path, std::ios::binary };
+        return std::string{ std::istreambuf_iterator< char >( file ),
+            std::istreambuf_iterator< char >() };
         }
-    RunDirGuard( const RunDirGuard& ) = delete;
-    RunDirGuard& operator=( const RunDirGuard& ) = delete;
 
-private:
-    std::filesystem::path m_previous;
-    std::filesystem::path m_runDir;
-    std::string m_tag;
-    };
+    /// Runs the test body in an isolated working directory below
+    /// the ctest directory. The destructor restores the previous
+    /// path and removes only the directory created by the helper.
+    class RunDirGuard
+        {
+        public:
+            explicit RunDirGuard( const std::string& name ) :
+                m_previous{ std::filesystem::current_path() }
+                {
+                const auto salt{
+                    std::chrono::steady_clock::now().time_since_epoch().count()
+                };
+                m_tag = "ptusa_" + name + "_" + std::to_string( salt );
+                m_runDir = m_previous / m_tag;
+                std::filesystem::create_directories( m_runDir );
+                std::filesystem::current_path( m_runDir );
+                }
 
-} // namespace
+            /// Unique tag shared by files placed next to the run
+            /// directory, so runs never reuse parent-level names.
+            const std::string& tag() const
+                {
+                return m_tag;
+                }
+
+            ~RunDirGuard()
+                {
+                std::filesystem::current_path( m_previous );
+                std::error_code ec;
+                std::filesystem::remove_all( m_runDir, ec );
+                }
+            RunDirGuard( const RunDirGuard& ) = delete;
+            RunDirGuard& operator=( const RunDirGuard& ) = delete;
+
+        private:
+            std::filesystem::path m_previous;
+            std::filesystem::path m_runDir;
+            std::string m_tag;
+        };
+
+    } // namespace
 
 TEST( RecipePathValidation, AcceptsPlainFileNames )
     {
@@ -143,11 +147,10 @@ TEST( RecipePathValidation, AcceptsPlainFileNames )
 
 TEST( RecipePathValidation, RejectsTraversalSeparatorsAndDrives )
     {
-    const char* badNames[] { "..", "../evil.bin", "a/../../evil",
-        "..\\evil.bin", "sub/evil.bin", "sub\\evil.bin",
-        "/etc/passwd", "\\evil.bin", "C:\\evil.bin", "C:evil.bin",
-        "C:/evil.bin", "\\\\server\\share\\evil.bin",
-        "name..x", "evil/../evil.bin", "." };
+    const char* badNames[]{ "..", "../evil.bin", "a/../../evil", "..\\evil.bin",
+        "sub/evil.bin", "sub\\evil.bin", "/etc/passwd", "\\evil.bin",
+        "C:\\evil.bin", "C:evil.bin", "C:/evil.bin",
+        "\\\\server\\share\\evil.bin", "name..x", "evil/../evil.bin", "." };
     for ( const char* name : badNames )
         {
         ExpectRejectedRecipeName( name );
@@ -167,21 +170,18 @@ TEST( RecipePathValidation, RejectsWindowsDeviceNames )
     // The predicate is compiled and verified on every
     // platform; only the MakeSafeRecipePath call site is
     // enabled on Windows.
-    const char* reservedNames[] { "CON", "con", "PRN",
-        "AUX", "NUL", "nul.txt", "COM1", "com9.bin",
-        "LPT3.LOG", "CON.txt", "COM1 .", "NUL ." };
+    const char* reservedNames[]{ "CON", "con", "PRN", "AUX", "NUL", "nul.txt",
+        "COM1", "com9.bin", "LPT3.LOG", "CON.txt", "COM1 .", "NUL ." };
     for ( const char* name : reservedNames )
         {
-        EXPECT_TRUE( IsReservedWindowsDeviceName( name ) )
-            << name;
+        EXPECT_TRUE( IsReservedWindowsDeviceName( name ) ) << name;
         }
 
-    const char* otherNames[] { "CONSOLE.log", "printer.exe",
-        "c0nfig.txt", "null.cpp", "auxiliary.dat" };
+    const char* otherNames[]{ "CONSOLE.log", "printer.exe", "c0nfig.txt",
+        "null.cpp", "auxiliary.dat" };
     for ( const char* name : otherNames )
         {
-        EXPECT_FALSE( IsReservedWindowsDeviceName( name ) )
-            << name;
+        EXPECT_FALSE( IsReservedWindowsDeviceName( name ) ) << name;
         }
 
 #ifdef _WIN32
@@ -198,7 +198,7 @@ TEST( RecipePathValidation, RejectsWindowsDeviceNames )
 
 TEST( RecipePathValidation, SaveReportsOpenFailure )
     {
-    RunDirGuard guard { "mcaRec_openfail" };
+    RunDirGuard guard{ "mcaRec_openfail" };
 
     // A directory cannot be opened as a recipe file, so the
     // save must report the failure instead of the success.
@@ -210,7 +210,7 @@ TEST( RecipePathValidation, SaveReportsOpenFailure )
 
 TEST( RecipePathValidation, ManagersRefuseUnsafeFileNames )
     {
-    RunDirGuard guard { "mcaRec_unsafe" };
+    RunDirGuard guard{ "mcaRec_unsafe" };
 
     // Parent sentinel: refusing an unsafe name must not
     // create or modify any file above the run directory.
@@ -218,12 +218,9 @@ TEST( RecipePathValidation, ManagersRefuseUnsafeFileNames )
     // so the test can neither collide with nor destroy a
     // pre-existing parent-level file, and it removes only
     // files that it created itself.
-    const std::string sentinelName { "../" + guard.tag()
-        + "_sentinel.bin" };
-    const std::string evilName { "../" + guard.tag()
-        + "_evil.bin" };
-    std::ofstream sentinel { sentinelName,
-        std::ios::binary | std::ios::trunc };
+    const std::string sentinelName{ "../" + guard.tag() + "_sentinel.bin" };
+    const std::string evilName{ "../" + guard.tag() + "_evil.bin" };
+    std::ofstream sentinel{ sentinelName, std::ios::binary | std::ios::trunc };
     sentinel << "sentinel";
     sentinel.close();
 
@@ -231,12 +228,11 @@ TEST( RecipePathValidation, ManagersRefuseUnsafeFileNames )
     TRecipeManager lineMgr( lineNo );
     EXPECT_EQ( 1, lineMgr.SaveToFile( evilName.c_str() ) );
     EXPECT_EQ( 1, lineMgr.LoadFromFile( evilName.c_str() ) );
-    TMediumRecipeManager mediumMgr(
-        TMediumRecipeManager::MT_CAUSTIC );
+    TMediumRecipeManager mediumMgr( TMediumRecipeManager::MT_CAUSTIC );
     EXPECT_EQ( 1, mediumMgr.SaveToFile( "sub/tmp1621_evil.bin" ) );
     EXPECT_EQ( 1, mediumMgr.LoadFromFile( "C:/tmp1621_evil.bin" ) );
 
-    std::FILE* probe { std::fopen( evilName.c_str(), "rb" ) };
+    std::FILE* probe{ std::fopen( evilName.c_str(), "rb" ) };
     if ( nullptr != probe )
         {
         std::fclose( probe );
@@ -249,10 +245,9 @@ TEST( RecipePathValidation, ManagersRefuseUnsafeFileNames )
 TEST( RecipePathValidation, RejectsLeafSymbolicLinks )
     {
     namespace fs = std::filesystem;
-    RunDirGuard guard { "mcaRec_links" };
+    RunDirGuard guard{ "mcaRec_links" };
 
-    std::ofstream target { "target.bin",
-        std::ios::binary | std::ios::trunc };
+    std::ofstream target{ "target.bin", std::ios::binary | std::ios::trunc };
     target << "target-content";
     target.close();
 
@@ -260,22 +255,19 @@ TEST( RecipePathValidation, RejectsLeafSymbolicLinks )
     fs::create_symlink( "target.bin", "inside_link.bin", ec );
     if ( ec )
         {
-        GTEST_SKIP() << "symbolic link creation unavailable: "
-            << ec.message();
+        GTEST_SKIP() << "symbolic link creation unavailable: " << ec.message();
         }
     ExpectRejectedRecipeName( "inside_link.bin" );
 
     ec.clear();
-    fs::create_symlink( "../outside1621_target.bin",
-        "escape_link.bin", ec );
+    fs::create_symlink( "../outside1621_target.bin", "escape_link.bin", ec );
     if ( !ec )
         {
         ExpectRejectedRecipeName( "escape_link.bin" );
         }
 
     ec.clear();
-    fs::create_symlink( "missing1621_target.bin",
-        "dangling_link.bin", ec );
+    fs::create_symlink( "missing1621_target.bin", "dangling_link.bin", ec );
     if ( !ec )
         {
         ExpectRejectedRecipeName( "dangling_link.bin" );
