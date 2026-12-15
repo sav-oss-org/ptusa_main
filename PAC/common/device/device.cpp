@@ -4462,7 +4462,14 @@ void motor_altivar::direct_on()
 //-----------------------------------------------------------------------------
 void motor_altivar::direct_off()
     {
-    if ( G_PAC_INFO()->is_emulator() ) return device::direct_off();
+    if ( G_PAC_INFO()->is_emulator() )
+        {
+        // Задание частоты в эмуляторе хранится в поле freq, которое
+        // device::direct_off() не обнуляет, поэтому оно сбрасывается
+        // отдельно.
+        freq = .0f;
+        return device::direct_off();
+        }
 
     if (atv->state < 0)
         {

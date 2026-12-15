@@ -4806,6 +4806,28 @@ TEST( motor_altivar, set_cmd )
         "MAX_FRQ=0.0, P_ON_TIME=0},\n", buff );
     }
 
+TEST( motor_altivar, direct_off_resets_frequency_in_emulator )
+    {
+    G_PAC_INFO()->emulation_on();
+    motor_altivar m1{ "M1", device::M_ATV };
+
+    m1.direct_on();
+    m1.direct_set_value( 50.f );
+    EXPECT_EQ( 1, m1.get_state() );
+    EXPECT_EQ( 50.f, m1.get_value() );
+
+    // Выключение сбрасывает задание частоты, как у motor.
+    m1.direct_off();
+    EXPECT_EQ( 0, m1.get_state() );
+    EXPECT_EQ( 0.f, m1.get_value() );
+
+    // Задание, пришедшее командой FRQ, тоже сбрасывается.
+    m1.set_cmd( "FRQ", 0, 25.5 );
+    EXPECT_EQ( 25.5f, m1.get_value() );
+    m1.direct_off();
+    EXPECT_EQ( 0.f, m1.get_value() );
+    }
+
 TEST( motor_altivar, get_amperage )
     {
     motor_altivar_linear m1( "M1" );
