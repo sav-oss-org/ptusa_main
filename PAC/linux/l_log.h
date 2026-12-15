@@ -31,84 +31,83 @@
 /// Базовый интерфейсный класс для журнала.
 /// Содержит основные методы работы - запиь в лог, т.д.
 ///
-class l_log: public i_log
+class l_log : public i_log
     {
     public:
-
-    virtual ~l_log()
-        {
-        }
-
-    void virtual write_log_impl( PRIORITIES priority )
-        {
-#ifdef SIMPLE_LOG
-        printf( "%s\n", msg_journal );
-#else
-        std::tm tm = get_time();
-
-        printf( "%04d-%02d-%02d %02d.%02d.%02d ",
-            1900 + tm.tm_year, 1 + tm.tm_mon, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec );
-
-        switch ( priority )
+        virtual ~l_log()
             {
-            case i_log::P_ALERT:
-                SetColor( RED_I );
-                std::cout << "ALERT  (1) -> ";
-                break;
-
-            case i_log::P_CRIT:
-                SetColor( RED );
-                std::cout << "CRITIC (2) -> ";
-                break;
-
-            case i_log::P_ERR:
-                SetColor( RED );
-                std::cout << "ERROR  (3) -> ";
-                break;
-
-            case i_log::P_WARNING:
-                SetColor( YELLOW );
-                std::cout << "WARNING(4) -> ";
-                break;
-
-            case i_log::P_NOTICE:
-                SetColor( GREEN );
-                std::cout << "NOTICE (5) -> ";
-                break;
-
-            case i_log::P_INFO:
-                SetColor( GREEN );
-                std::cout << "INFO   (6) -> ";
-                break;
-
-            case i_log::P_DEBUG:
-                SetColor( GRAY );
-                std::cout << "DEBUG  (7) -> ";
-                break;
-
-            default:
-                std::cout << "       (" << priority << ") -> ";
-                break;
             }
 
-        print_console_msg();
-        std::cout << std::endl;
-        SetColor( RESET );
+        void virtual write_log_impl( PRIORITIES priority )
+            {
+#ifdef SIMPLE_LOG
+            printf( "%s\n", msg_journal );
+#else
+            std::tm tm = get_time();
 
-        fflush( stdout );
+            printf( "%04d-%02d-%02d %02d.%02d.%02d ", 1900 + tm.tm_year,
+                1 + tm.tm_mon, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec );
 
-        //Using openlog() because kbus functions also use it
-        //(openlog( "kbus", ...)).
-        openlog( "ptusa", LOG_PID, LOG_USER );
+            switch ( priority )
+                {
+                case i_log::P_ALERT:
+                    SetColor( RED_I );
+                    std::cout << "ALERT  (1) -> ";
+                    break;
 
-        syslog( (int) priority, "%s", msg_journal );
-        closelog();
+                case i_log::P_CRIT:
+                    SetColor( RED );
+                    std::cout << "CRITIC (2) -> ";
+                    break;
+
+                case i_log::P_ERR:
+                    SetColor( RED );
+                    std::cout << "ERROR  (3) -> ";
+                    break;
+
+                case i_log::P_WARNING:
+                    SetColor( YELLOW );
+                    std::cout << "WARNING(4) -> ";
+                    break;
+
+                case i_log::P_NOTICE:
+                    SetColor( GREEN );
+                    std::cout << "NOTICE (5) -> ";
+                    break;
+
+                case i_log::P_INFO:
+                    SetColor( GREEN );
+                    std::cout << "INFO   (6) -> ";
+                    break;
+
+                case i_log::P_DEBUG:
+                    SetColor( GRAY );
+                    std::cout << "DEBUG  (7) -> ";
+                    break;
+
+                default:
+                    std::cout << "       (" << priority << ") -> ";
+                    break;
+                }
+
+            print_console_msg();
+            std::cout << std::endl;
+            SetColor( RESET );
+
+            fflush( stdout );
+
+            //Using openlog() because kbus functions also use it
+            //(openlog( "kbus", ...)).
+            openlog( "ptusa", LOG_PID, LOG_USER );
+
+            syslog( (int)priority, "%s", msg_journal );
+            closelog();
 #endif
-        }
+            }
 
-    l_log()
-        {
-        }
-};
+        l_log()
+            {
+            }
+    };
 
 #endif // L_LOG_H

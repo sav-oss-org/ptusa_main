@@ -9,7 +9,7 @@
 // artifact to the exact repository state it was compiled from.
 
 namespace build_info
-{
+    {
     // Full one-line version string: the bare "<version>" for an
     // exact tagged release, "<version>+<git sha>[-dirty]" for every
     // other build; the sha is "unknown" for builds without the
@@ -43,6 +43,6 @@ namespace build_info
     // True when the tree carried uncommitted changes at configure
     // time.
     bool IsDirtyBuild();
-}
+    }
 
 #endif

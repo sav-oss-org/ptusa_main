@@ -1,12 +1,12 @@
 #include "../includes.h"
 #include "lua_manager.h"
 
-extern "C" {
-
-#include    "lua.h"
-#include    "lauxlib.h"
-#include    "lualib.h"
-}
+extern "C"
+    {
+#include "lua.h"
+#include "lauxlib.h"
+#include "lualib.h"
+    }
 
 using namespace ::testing;
 
@@ -53,10 +53,10 @@ TEST( dll, get_lua_error_count )
     lua_pop( L, 1 );
 
     // Создаем реальную ошибку через lua_manager.
-    EXPECT_EQ( 0, luaL_dostring( L,
-        "function dll_error() error( 'dll error' ) end" ) );
+    EXPECT_EQ( 0,
+        luaL_dostring( L, "function dll_error() error( 'dll error' ) end" ) );
     EXPECT_NE( 0, G_LUA_MANAGER->void_exec_lua_method(
-        "", "dll_error", "get_lua_error_count" ) );
+                      "", "dll_error", "get_lua_error_count" ) );
     EXPECT_EQ( 1, lua_manager::get_lua_error_count() );
 
     // Проверяем регистрацию функции в модуле ptusa_main.

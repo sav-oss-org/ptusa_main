@@ -10,8 +10,7 @@ using namespace ::testing;
 // immediately, without waiting for the filter.
 TEST( virtual_device_di_virt_p_dt, p_dt_zero_keeps_passthrough )
     {
-    virtual_device di_virt( "LINE1DI101", device::DT_DI,
-        device::DST_DI_VIRT );
+    virtual_device di_virt( "LINE1DI101", device::DT_DI, device::DST_DI_VIRT );
 
     EXPECT_EQ( 0, di_virt.get_state() );
 
@@ -31,15 +30,13 @@ TEST( virtual_device_di_virt_p_dt, p_dt_zero_keeps_passthrough )
 TEST( virtual_device_di_virt_p_dt, save_device_exposes_p_dt )
     {
     std::array<char, 200> buff{};
-    virtual_device di_virt( "LINE1DI101", device::DT_DI,
-        device::DST_DI_VIRT );
+    virtual_device di_virt( "LINE1DI101", device::DT_DI, device::DST_DI_VIRT );
 
     di_virt.save_device( buff.data() );
     EXPECT_STREQ( "LINE1DI101={M=0, ST=0, P_DT=0},\n", buff.data() );
 
     buff.fill( 0 );
-    virtual_device do_virt( "LINE1DO101", device::DT_DO,
-        device::DST_DO_VIRT );
+    virtual_device do_virt( "LINE1DO101", device::DT_DO, device::DST_DO_VIRT );
 
     do_virt.save_device( buff.data() );
     EXPECT_STREQ( "LINE1DO101={M=0, ST=0},\n", buff.data() );
@@ -50,8 +47,7 @@ TEST( virtual_device_di_virt_p_dt, save_device_exposes_p_dt )
 TEST( virtual_device_di_virt_p_dt, short_flicker_is_suppressed )
     {
     scoped_fake_clock vclock;
-    virtual_device di_virt( "LINE1DI101", device::DT_DI,
-        device::DST_DI_VIRT );
+    virtual_device di_virt( "LINE1DI101", device::DT_DI, device::DST_DI_VIRT );
     ASSERT_EQ( 0, di_virt.set_cmd( "P_DT", 0, 500.0f ) );
 
     // Эмуляция межконтроллерного обмена: сигнал переключается
@@ -77,8 +73,7 @@ TEST( virtual_device_di_virt_p_dt, short_flicker_is_suppressed )
 TEST( virtual_device_di_virt_p_dt, change_persists_after_p_dt )
     {
     scoped_fake_clock vclock;
-    virtual_device di_virt( "LINE1DI101", device::DT_DI,
-        device::DST_DI_VIRT );
+    virtual_device di_virt( "LINE1DI101", device::DT_DI, device::DST_DI_VIRT );
     ASSERT_EQ( 0, di_virt.set_cmd( "P_DT", 0, 500.0f ) );
 
     di_virt.set_state( 1 );
@@ -110,8 +105,7 @@ TEST( virtual_device_di_virt_p_dt, change_persists_after_p_dt )
 TEST( virtual_device_di_virt_p_dt, other_virtual_types_unaffected )
     {
     scoped_fake_clock vclock;
-    virtual_device do_virt( "LINE1DO101", device::DT_DO,
-        device::DST_DO_VIRT );
+    virtual_device do_virt( "LINE1DO101", device::DT_DO, device::DST_DO_VIRT );
 
     // У DO_VIRT нет параметров, поэтому P_DT на нём задать нельзя.
     EXPECT_EQ( 1, do_virt.set_cmd( "P_DT", 0, 500.0f ) );

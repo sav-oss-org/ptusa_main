@@ -31,43 +31,48 @@ static void DoSetup( const benchmark::State& state )
         }
     }
 
-static void write_devices_service( benchmark::State& state, bool use_compression )
+static void write_devices_service(
+    benchmark::State& state, bool use_compression )
     {
-    if ( use_compression ) device_communicator::switch_on_compression();
-    else device_communicator::switch_off_compression();
+    if ( use_compression )
+        device_communicator::switch_on_compression();
+    else
+        device_communicator::switch_off_compression();
 
-    auto size = G_DEVICE_CMMCTR->write_devices_states_service( 1,
-        in_data_devices, out_data );
+    auto size = G_DEVICE_CMMCTR->write_devices_states_service(
+        1, in_data_devices, out_data );
 
     for ( auto _ : state )
-        G_DEVICE_CMMCTR->write_devices_states_service( 1,
-            in_data_devices, out_data );
+        G_DEVICE_CMMCTR->write_devices_states_service(
+            1, in_data_devices, out_data );
 
-    state.counters.insert( { {"Size", size} } );
+    state.counters.insert( { { "Size", size } } );
     }
 
 // Register the function as a benchmark
-BENCHMARK_CAPTURE( write_devices_service, "no compression", false )->
-    Setup( DoSetup )->Unit( benchmark::kMicrosecond );
-BENCHMARK_CAPTURE( write_devices_service, "with compression", true )->
-    Setup( DoSetup )->Unit( benchmark::kMicrosecond );
+BENCHMARK_CAPTURE( write_devices_service, "no compression", false )
+    ->Setup( DoSetup )
+    ->Unit( benchmark::kMicrosecond );
+BENCHMARK_CAPTURE( write_devices_service, "with compression", true )
+    ->Setup( DoSetup )
+    ->Unit( benchmark::kMicrosecond );
 
 
 namespace
     {
 
-/// @brief Sink that records nothing: the benchmark times the shared
-/// write_log() funnel (sanitize_msg() included) without the platform
-/// stdio and syslog latency, so runs stay comparable across the CI
-/// matrix. The console rendering itself stays out of the gate.
-class bench_log : public i_log
-    {
-    public:
-        void write_log_impl( PRIORITIES priority ) override
-            {
-            benchmark::DoNotOptimize( priority );
-            }
-    };
+    /// @brief Sink that records nothing: the benchmark times the shared
+    /// write_log() funnel (sanitize_msg() included) without the platform
+    /// stdio and syslog latency, so runs stay comparable across the CI
+    /// matrix. The console rendering itself stays out of the gate.
+    class bench_log : public i_log
+        {
+        public:
+            void write_log_impl( PRIORITIES priority ) override
+                {
+                benchmark::DoNotOptimize( priority );
+                }
+        };
 
     } // namespace
 
@@ -78,8 +83,8 @@ static void write_log_record( benchmark::State& state, bool injected )
     const int len = static_cast< int >( state.range( 0 ) );
     for ( int i = 0; i < len; ++i )
         {
-        log.msg[ i ] = ( injected && i % 10 == 0 ) ? '\\n'
-                                                   : char( 65 + i % 26 );
+        log.msg[ i ] =
+            ( injected && i % 10 == 0 ) ? '\\n' : char( 65 + i % 26 );
         }
     log.msg[ len ] = 0;
 
@@ -92,8 +97,14 @@ static void write_log_record( benchmark::State& state, bool injected )
 
 // Register the function as a benchmark
 BENCHMARK_CAPTURE( write_log_record, "clean", false )
-    ->Arg( 40 )->Arg( 200 )->Arg( 1000 )->Unit( benchmark::kNanosecond );
+    ->Arg( 40 )
+    ->Arg( 200 )
+    ->Arg( 1000 )
+    ->Unit( benchmark::kNanosecond );
 BENCHMARK_CAPTURE( write_log_record, "LF every 10th char", true )
-    ->Arg( 40 )->Arg( 200 )->Arg( 1000 )->Unit( benchmark::kNanosecond );
+    ->Arg( 40 )
+    ->Arg( 200 )
+    ->Arg( 1000 )
+    ->Unit( benchmark::kNanosecond );
 
 BENCHMARK_MAIN();
