@@ -12,6 +12,7 @@
 #define mcaRecipes_h__
 #include "param_ex.h"
 #include "dtime.h"
+#include <string>
 
 ///@brief Множитель размера строки для кодировки UTF-8
 #define UNICODE_MULTIPLIER 3
@@ -21,6 +22,30 @@
 #define BLOCK_SIZE 128L
 ///@brief Интервал проверки изменений в рецепте
 #define RECIPE_SAVE_INTERVAL 30000L
+
+///@brief Собирает путь файла рецептов
+/// для внешнего имени fileName. Отклоняет с
+/// диагностикой пустые имена, ссылки на сам
+/// каталог ".", переходы вверх по "..", разделители
+/// пути, обозначения дисков, абсолютные имена,
+/// символические ссылки в качестве файла,
+/// а также пути, выходящие после нормализации
+/// за пределы каталога рецептов.
+/// Также отклоняются зарезервированные имена
+/// устройств Windows (`CON`, `NUL`, `COM1`).
+///@param fileName проверяемое внешнее имя файла.
+///@param path собранный безопасный путь при успехе.
+///@return true, если имя принято, иначе false.
+bool MakeSafeRecipePath( const char* fileName, std::string& path );
+
+///@brief Сравнивает имя с зарезервированными
+/// именами устройств Windows (`CON`, `NUL`, `COM1`).
+/// Расширение, регистр и хвостовые точки с пробелами
+/// не учитываются. Функция компилируется всегда, чтобы
+/// покрываться тестами на любой платформе.
+///@param fileName проверяемое имя файла.
+///@return true, если имя зарезервировано Windows.
+bool IsReservedWindowsDeviceName( const std::string& fileName );
 
 ///@class TRecipeManager mcaRec.h
 ///@brief Класс для хранения и работы с рецептами в энергонезависимой памяти контроллера для МСА
@@ -153,6 +178,10 @@ class TRecipeManager
     private:
         ///@brief Флаг, сигнализирующий об изменении параметров рецепта
         int recipechanged;
+        ///@brief Номер (+1) рецепта, сброшенного
+        /// за последний вызов EvalRecipe()
+        /// или обнуленного; см. ConsumeResetFlag().
+        int resetFlag{ 0 };
         uint32_t recipechangechecktime;
         int lineNo;
         int currentRecipe;
@@ -268,6 +297,12 @@ class TRecipeManager
         /// @param recipeNo Номер рецепта
         /// @return   int 0 - ошибка !0 - ОК
         int ResetRecipeToDefaults(int recipeNo);
+        /// @fn  int TRecipeManager::ConsumeResetFlag()
+        /// @brief Возвращает номер (+1) последнего
+        /// сброшенного или обнулённого рецепта
+        /// и сбрасывает флаг.
+        /// @return Номер рецепта (+1), 0 - сброса не было
+        int ConsumeResetFlag();
         /// @fn  void TRecipeManager::LoadRecipeName()
         /// @brief Обновляет имя рецепта из энергонезависимой памяти
         /// @return   void
@@ -287,10 +322,12 @@ class TRecipeManager
         /// @fn int TRecipeManager::SaveToFile()
         /// @brief Сохранение рецептов модуля в файл
         /// @return Возвращает 0 в случае успешного завершения
+        /// или 1, если небезопасное имя файла отклонено.
         int SaveToFile(const char* filename);
         /// @fn int TRecipeManager::LoadFromFile()
         /// @brief Загрузка рецептов из сохраненного файла
         /// @return Возвращает 0 в случае успешного завершения
+        /// или 1, если имя отклонено либо файл пуст.
         int LoadFromFile(const char* filename);
         /// @fn  void TRecipeManager::NullifyRecipe()
         /// @brief Обнуляет текущий рецепт
@@ -463,10 +500,12 @@ class TRecipeManager
         /// @fn int TRecipeManager::SaveToFile()
         /// @brief Сохранение рецептов модуля в файл
         /// @return Возвращает 0 в случае успешного завершения
+        /// или 1, если небезопасное имя файла отклонено.
         int SaveToFile(const char* filename);
         /// @fn int TRecipeManager::LoadFromFile()
         /// @brief Загрузка рецептов из сохраненного файла
         /// @return Возвращает 0 в случае успешного завершения
+        /// или 1, если имя отклонено либо файл пуст.
         int LoadFromFile(const char* filename);
         /// @fn  void TRecipeManager::NullifyRecipe()
         /// @brief Обнуляет текущий рецепт

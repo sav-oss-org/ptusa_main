@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 set(CMAKE_POLICY_DEFAULT_CMP0048 NEW)
 
-project(ptusa_main VERSION 2026.11.11.0)
+project(ptusa_main VERSION 2026.11.11.2)
 
 message(STATUS "CMake version: ${CMAKE_VERSION}")
 message(STATUS "CMake executable: ${CMAKE_COMMAND}")
@@ -49,6 +49,10 @@ endif(MSVC)
 
 configure_file( version_info.in version_info.h @ONLY)
 
+# Build identification data: generated header and BUILDINFO.txt
+# (#1647). Must run after project().
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/BuildInfo.cmake")
+
 set(BUILD_SHARED_LIBS OFF)
 add_subdirectory(deps/fmt EXCLUDE_FROM_ALL)
 set(BUILD_SHARED_LIBS ON)
@@ -81,6 +85,8 @@ set(gtest_hide_internal_symbols ON CACHE BOOL "" FORCE)
 add_subdirectory(deps/googletest EXCLUDE_FROM_ALL)
 set(BUILD_SHARED_LIBS ON)
 
+# subhook поддерживает только x86, поэтому нужен лишь тестам;
+# EXCLUDE_FROM_ALL не даёт собирать его в ACF-сборках.
 add_subdirectory(deps/subhook EXCLUDE_FROM_ALL)
 
 # Google Benchmark configuration.
@@ -268,7 +274,12 @@ if(NOT ARP_DEVICE)
     add_dependencies(libptusa_main lua)
 endif()
 
-add_dependencies(lua lfs luasystem term_core luassert_copy luasql_odbc)
+# В кросс-сборке драйвер ODBC не собирается (нет sql.h), цель может отсутствовать.
+if(TARGET luasql_odbc)
+    add_dependencies(lua lfs luasystem term_core luassert_copy luasql_odbc)
+else()
+    add_dependencies(lua lfs luasystem term_core luassert_copy)
+endif()
 
 if(MSVC)
     set_property(TARGET libptusa_main PROPERTY VS_DEBUGGER_COMMAND "lua.exe")
@@ -448,6 +459,7 @@ elseif (LINUX)
 endif()
 
 ###############################################################################
+#Установка библиотеки PLCnext Engineer под устройство.
 if(ARP_DEVICE)
     string(REGEX REPLACE "^.*\\(([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+).*$" "\\1" _ARP_SHORT_DEVICE_VERSION ${ARP_DEVICE_VERSION})
     install(TARGETS ${PROJECT_NAME} libptusa_main PtusaPLCnextEngineer
@@ -470,6 +482,110 @@ else()
     install(TARGETS ${PROJECT_NAME} libptusa_main
         LIBRARY DESTINATION $<CONFIG>
         RUNTIME DESTINATION $<CONFIG>)
+endif()
+
+###############################################################################
+#Приложение ACF: цели упаковки *.app. Сборка приложения не требует
+#генерации проекта PLCnext Engineer, поэтому блок не зависит от ARP_DEVICE.
+set(PTUSA_ACF_DEVICE "AXCF2000EA" CACHE STRING
+    "Устройство для каталога установки приложения ACF")
+set(PTUSA_ACF_DEVICE_VERSION "26.0.4.13" CACHE STRING
+    "Версия SDK для каталога установки приложения ACF")
+set(_PTUSA_ACF_DIR "${PTUSA_ACF_DEVICE}_${PTUSA_ACF_DEVICE_VERSION}")
+
+#Готовые пакеты приложений ACF (*.app) кладутся в bin/apps и попадают
+#в установочный каталог рядом с бинарниками (app/).
+if(EXISTS "${CMAKE_SOURCE_DIR}/bin/apps")
+    install(DIRECTORY "${CMAKE_SOURCE_DIR}/bin/apps/"
+        DESTINATION ${_PTUSA_ACF_DIR}/$<CONFIG>/app
+        FILES_MATCHING PATTERN "*.app")
+endif()
+
+#Копирование только готовых *.app в установочный каталог — без сборки
+#остальных целей (полезно, когда пакет собран отдельно, на контроллере):
+#    cmake --build bin/build/AXCF2000-Acf --target install_app
+add_custom_target(install_app
+    COMMAND ${CMAKE_COMMAND} -E make_directory
+        "${CMAKE_SOURCE_DIR}/bin/install/${_PTUSA_ACF_DIR}/${CMAKE_BUILD_TYPE}/app"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_SOURCE_DIR}/bin/apps"
+        "${CMAKE_SOURCE_DIR}/bin/install/${_PTUSA_ACF_DIR}/${CMAKE_BUILD_TYPE}/app"
+    COMMENT "Копирование готовых *.app в bin/install/"
+    VERBATIM)
+
+#Упаковка приложения ACF: образ и *.app собираются на контроллере
+#(tools/mkapp-pac.sh), затем пакет раскладывается в
+#bin/apps и bin/install/<устройство>/<конфигурация>/app.
+#Запуск: cmake --build <каталог сборки> --target acf_package
+#В Visual Studio — цель "acf_package" в CMake Targets View.
+#Версия пакета ACF: по умолчанию из версии программы.
+#Например, версия программы 2026.11.11.1 даёт пакет 26.11.11.
+#Переопределение: -DPTUSA_APP_VERSION=...
+if(PROJECT_VERSION_MAJOR GREATER_EQUAL 2000)
+    math(EXPR _PTUSA_APP_YEAR "${PROJECT_VERSION_MAJOR} - 2000")
+else()
+    set(_PTUSA_APP_YEAR "${PROJECT_VERSION_MAJOR}")
+endif()
+set(_PTUSA_APP_VERSION_DEFAULT
+    "${_PTUSA_APP_YEAR}.${PROJECT_VERSION_MINOR}.${PROJECT_VERSION_PATCH}")
+#При смене версии программы вычисленное значение обновляется в кэше
+#само; значение, заданное вручную, сохраняется.
+if(DEFINED PTUSA_APP_VERSION AND NOT PTUSA_APP_VERSION STREQUAL ""
+        AND DEFINED _PTUSA_APP_VERSION_PREV
+        AND PTUSA_APP_VERSION STREQUAL _PTUSA_APP_VERSION_PREV)
+    set(PTUSA_APP_VERSION "${_PTUSA_APP_VERSION_DEFAULT}" CACHE STRING
+        "Версия приложения ACF (*.app)" FORCE)
+else()
+    set(PTUSA_APP_VERSION "${_PTUSA_APP_VERSION_DEFAULT}" CACHE STRING
+        "Версия приложения ACF (*.app)")
+endif()
+set(_PTUSA_APP_VERSION_PREV "${_PTUSA_APP_VERSION_DEFAULT}" CACHE INTERNAL
+    "Версия приложения ACF из версии программы")
+#Имя приложения: у Debug-сборки суффикс _debug, чтобы различались
+#файлы пакетов, образы и тома данных.
+set(PTUSA_APP_NAME "ptusamain" CACHE STRING "Имя приложения ACF (*.app)")
+set(PTUSA_APP_EXEC_ARGS "main.plua" CACHE STRING "Exec= в quadlet (например '-d main.plua')")
+set(PTUSA_APP_HOST "" CACHE STRING "Адрес контроллера для упаковки (пусто = tools/local-settings.cmake или IOL_HOST)")
+set(PTUSA_APP_SSH_KEY "" CACHE STRING "Ключ PuTTY для упаковки (пусто = tools/local-settings.cmake или IOL_SSH_KEY)")
+#Режим упаковки: пусто — remote, local — сборка пакета на Linux.
+set(PTUSA_ACF_MODE "" CACHE STRING "Режим упаковки ACF (пусто = remote, local — Linux)")
+#Каталог PLCnext SDK для режимов local и remote; пусто — из окружения.
+set(PTUSA_ACF_SDK "$ENV{PLCNEXT_SDK_ROOT}" CACHE STRING "Каталог PLCnext SDK (пусто = из окружения)")
+
+add_custom_target(acf_package
+    COMMAND ${CMAKE_COMMAND}
+        "-DCFG=$<CONFIG>"
+        "-DNAME=${PTUSA_APP_NAME}"
+        "-DVERSION=${PTUSA_APP_VERSION}"
+        "-DEXEC_ARGS=${PTUSA_APP_EXEC_ARGS}"
+        "-DHOST=${PTUSA_APP_HOST}"
+        "-DKEY=${PTUSA_APP_SSH_KEY}"
+        "-DMODE=${PTUSA_ACF_MODE}"
+        "-DSDK=${PTUSA_ACF_SDK}"
+        "-DDEVICE_DIR=${_PTUSA_ACF_DIR}"
+        "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
+        -P "${CMAKE_SOURCE_DIR}/tools/package-acf-app.cmake"
+    COMMENT "Сборка *.app на контроллере и раскладка в bin/install"
+    VERBATIM)
+
+option(PTUSA_ACF_PACKAGE_AFTER_BUILD
+    "Упаковывать *.app после каждой сборки ptusa_main" OFF)
+if(PTUSA_ACF_PACKAGE_AFTER_BUILD)
+    add_custom_command(TARGET ptusa_main POST_BUILD
+        COMMAND ${CMAKE_COMMAND}
+            "-DCFG=$<CONFIG>"
+            "-DNAME=${PTUSA_APP_NAME}"
+            "-DVERSION=${PTUSA_APP_VERSION}"
+            "-DEXEC_ARGS=${PTUSA_APP_EXEC_ARGS}"
+            "-DHOST=${PTUSA_APP_HOST}"
+            "-DKEY=${PTUSA_APP_SSH_KEY}"
+            "-DMODE=${PTUSA_ACF_MODE}"
+            "-DSDK=${PTUSA_ACF_SDK}"
+            "-DDEVICE_DIR=${_PTUSA_ACF_DIR}"
+            "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
+            -P "${CMAKE_SOURCE_DIR}/tools/package-acf-app.cmake"
+        COMMENT "Упаковка *.app после сборки (PTUSA_ACF_PACKAGE_AFTER_BUILD=ON)"
+        VERBATIM)
 endif()
 
 enable_testing()
@@ -510,6 +626,95 @@ else()
       --extra_paths arg  Extra paths \(default: \./dairy-sys\)
       --sleep_time arg   Sleep time, ms \(default: 2\)
 ]] )
+endif()
+
+#Проверка формата пакета ACF без контроллера.
+#Режим check пишет квадлет и манифест и сверяет поля.
+#Отрицательные тесты ловят версию выше 255, идентификатор
+#короче 14 цифр и секрет в строке Exec=.
+#У каждого теста свой каталог IOL_WORK: упаковщик удаляет
+#рабочий каталог, поэтому параллельный ctest -j не делит
+#один путь между тестами.
+if(UNIX)
+    add_test(NAME acf_package_dry_run
+        COMMAND ${CMAKE_COMMAND} -E env
+            IOL_MODE=check
+            IOL_DRYRUN=1
+            "IOL_TARGET=AXC F 2000 EA"
+            IOL_FIRMWARE=26.0.0
+            IOL_PROJECT_DIR=/home/admin/main
+            "IOL_WORK=${CMAKE_BINARY_DIR}/acf_test/dry_run"
+            ${CMAKE_COMMAND}
+            -DMODE=check
+            "-DCFG=$<CONFIG>"
+            -DVERSION=1.2.3
+            "-DBINARY=$<TARGET_FILE:${PROJECT_NAME}>"
+            -DIDENTIFIER=10000000000001
+            -DEXEC_ARGS=main.plua
+            "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
+            -P "${CMAKE_SOURCE_DIR}/tools/package-acf-app.cmake")
+    set_tests_properties(acf_package_dry_run PROPERTIES
+        PASS_REGULAR_EXPRESSION "ACF_CHECK_OK")
+
+    add_test(NAME acf_package_bad_version
+        COMMAND ${CMAKE_COMMAND} -E env
+            IOL_MODE=check
+            IOL_DRYRUN=1
+            "IOL_TARGET=AXC F 2000 EA"
+            IOL_FIRMWARE=26.0.0
+            IOL_PROJECT_DIR=/home/admin/main
+            "IOL_WORK=${CMAKE_BINARY_DIR}/acf_test/bad_version"
+            ${CMAKE_COMMAND}
+            -DMODE=check
+            "-DCFG=$<CONFIG>"
+            -DVERSION=1.2.300
+            "-DBINARY=$<TARGET_FILE:${PROJECT_NAME}>"
+            -DIDENTIFIER=10000000000001
+            -DEXEC_ARGS=main.plua
+            "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
+            -P "${CMAKE_SOURCE_DIR}/tools/package-acf-app.cmake")
+    set_tests_properties(acf_package_bad_version PROPERTIES
+        PASS_REGULAR_EXPRESSION "<= 255")
+
+    add_test(NAME acf_package_bad_identifier
+        COMMAND ${CMAKE_COMMAND} -E env
+            IOL_MODE=check
+            IOL_DRYRUN=1
+            "IOL_TARGET=AXC F 2000 EA"
+            IOL_FIRMWARE=26.0.0
+            IOL_PROJECT_DIR=/home/admin/main
+            "IOL_WORK=${CMAKE_BINARY_DIR}/acf_test/bad_identifier"
+            ${CMAKE_COMMAND}
+            -DMODE=check
+            "-DCFG=$<CONFIG>"
+            -DVERSION=1.2.3
+            "-DBINARY=$<TARGET_FILE:${PROJECT_NAME}>"
+            -DIDENTIFIER=12345
+            -DEXEC_ARGS=main.plua
+            "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
+            -P "${CMAKE_SOURCE_DIR}/tools/package-acf-app.cmake")
+    set_tests_properties(acf_package_bad_identifier PROPERTIES
+        PASS_REGULAR_EXPRESSION "ACF_CHECK_FAIL_IDENTIFIER")
+
+    add_test(NAME acf_package_secret_exec
+        COMMAND ${CMAKE_COMMAND} -E env
+            IOL_MODE=check
+            IOL_DRYRUN=1
+            "IOL_TARGET=AXC F 2000 EA"
+            IOL_FIRMWARE=26.0.0
+            IOL_PROJECT_DIR=/home/admin/main
+            "IOL_WORK=${CMAKE_BINARY_DIR}/acf_test/secret_exec"
+            ${CMAKE_COMMAND}
+            -DMODE=check
+            "-DCFG=$<CONFIG>"
+            -DVERSION=1.2.3
+            "-DBINARY=$<TARGET_FILE:${PROJECT_NAME}>"
+            -DIDENTIFIER=10000000000001
+            "-DEXEC_ARGS=-password x"
+            "-DBUILD_DIR=${CMAKE_BINARY_DIR}"
+            -P "${CMAKE_SOURCE_DIR}/tools/package-acf-app.cmake")
+    set_tests_properties(acf_package_secret_exec PROPERTIES
+        PASS_REGULAR_EXPRESSION "ACF_CHECK_FAIL_SECRET")
 endif()
 
 # Общие пути в Lua package.path
@@ -584,77 +789,72 @@ endif()
 
 include(GoogleTest)
 
+# Groups of tests that must not run fully parallel under `ctest -j`.
+# The names are plain CMake lists; `list(JOIN)` composes the GTest
+# filter strings below, so no entry needs a trailing colon and a
+# missing separator cannot silently break a filter.
+
+# Тесты, которые захватывают stdout - выполняются последовательно.
 set(STDOUT_CAPTURE_LOCKED_FILTER
-	"io_device.get_AO:"
-	"io_device.get_AO_read_data:"
+    "io_device.get_AO"
+    "io_device.get_AO_read_data"
+    "dev_stub.print"
+    "analog_io_device.set_cmd"
+    "watchdog.set_property"
+    "device_communicator.print"
+    "action.print"
+    "operation_state.print"
+    "operation_state.to_step"
+    "operation.on_extra_step_debug_output"
+    "operation.evaluate_from_run_to_pause"
+    "wash_action.print"
+    "PAC_critical_errors_manager.set_global_error"
+    "uni_io_manager.write_outputs"
+    "SRAM.safe_save_create_error_logged_once"
+    "SRAM.storage_directory_create_error_logged"
+    "SRAM.storage_directory_write_error_logged"
+    "tech_object.set_mode"
+    "project_manager.proc_main_params"
+    "project_manager.lua_load_configuration"
+    "project_manager.apply_opc_mode")
 
-	"dev_stub.print:"
-
-	"analog_io_device.set_cmd:"
-
-	"watchdog.set_property:"
-
-	"device_communicator.print:"
-
-	"action.print:"
-
-	"operation_state.print:"
-	"operation_state.to_step:"
-	"operation.on_extra_step_debug_output:"
-	"operation.evaluate_from_run_to_pause:"
-
-	"wash_action.print:"
-
-	"PAC_critical_errors_manager.set_global_error:"
-
-	"uni_io_manager.write_outputs:"
-
-	"SRAM.safe_save_create_error_logged_once:"
-	"SRAM.storage_directory_create_error_logged:"
-	"SRAM.storage_directory_write_error_logged:"
-
-	"tech_object.set_mode:"
-
-    "project_manager.proc_main_params:"
-    "project_manager.lua_load_configuration:"
-	"project_manager.apply_opc_mode:")
-
+# Тесты, которые используют общий tcp_communicator socket
 set(TCP_SOCKET_LOCKED_FILTER
-    "tcp_communicator_linux_restart.*:"
-    "tcp_communicator.evaluate:"
-	"tcp_communicator.recvtimeout:"
-    "device_communicator.write_devices_states_service:"
-    "pp_mode_alarm.pp_mode_activation_deactivation:"
-	"pp_mode_alarm.cfg_bus_error_activation_deactivation:"
-    "pp_mode_alarm.e_communicate:"
-    "main_cycle.main_cycle:"
-	"PAC_info.set_cmd:"
-	"LuaManagerTest.init_success:"
-    "PAC_critical_errors_manager.set_global_error:")
+    "tcp_communicator_linux_restart.*"
+    "tcp_communicator.evaluate"
+    "tcp_communicator.recvtimeout"
+    "device_communicator.write_devices_states_service"
+    "pp_mode_alarm.pp_mode_activation_deactivation"
+    "pp_mode_alarm.cfg_bus_error_activation_deactivation"
+    "pp_mode_alarm.e_communicate"
+    "main_cycle.main_cycle"
+    "PAC_info.set_cmd"
+    "LuaManagerTest.init_success")
 
-set(PARAMS_FILES_LOCKED_FILTER
-    "params_manager.*:"
-    "SRAM.constructor:"
-    "SRAM.load:"
-    "SRAM.safe_save:"
-    "SRAM.safe_save_write_error:"
-    "SRAM.get_directory:"
-    "SRAM.storage_directory_created:")
+set(CIPLINE_SAVE_DEVICE_FILTER
+    "cipline_tech_object.save_device")
 
-# Тесты, которые используют CaptureStdout() - выполняются последовательно
-string(REPLACE ";" "" STDOUT_CAPTURE_LOCKED_FILTER_STR
-    "${STDOUT_CAPTURE_LOCKED_FILTER}")
+list(JOIN TCP_SOCKET_LOCKED_FILTER ":" TCP_SOCKET_LOCKED_FILTER_STR)
+list(JOIN STDOUT_CAPTURE_LOCKED_FILTER ":" STDOUT_CAPTURE_LOCKED_FILTER_STR)
+list(JOIN CIPLINE_SAVE_DEVICE_FILTER ":" CIPLINE_SAVE_DEVICE_FILTER_STR)
 
-# Join the params-file filter into a single GTest filter string.
-string(REPLACE ";" "" PARAMS_FILES_LOCKED_FILTER_STR
-    "${PARAMS_FILES_LOCKED_FILTER}")
+# GTest splits a filter string at the first '-' into a positive and
+# a negative section, so '-' must never appear inside a name.
+foreach(locked_filter TCP_SOCKET_LOCKED_FILTER
+        STDOUT_CAPTURE_LOCKED_FILTER
+        CIPLINE_SAVE_DEVICE_FILTER)
+    foreach(locked_name ${${locked_filter}})
+        if(locked_name MATCHES "-")
+            message(FATAL_ERROR
+                "locked test name must not contain '-': ${locked_name}")
+        endif()
+    endforeach()
+endforeach()
 
-# Join list into a single GTest filter string (elements already end with ':').
-string(REPLACE ";" "" TCP_SOCKET_LOCKED_FILTER_STR
-	"${TCP_SOCKET_LOCKED_FILTER}")
-
+# Everything except the locked groups: the '*' positive section
+# matches all tests, the tail after '-' excludes the locked ones.
 set(UNLOCKED_FILTER_STR
-	"-${TCP_SOCKET_LOCKED_FILTER_STR}${STDOUT_CAPTURE_LOCKED_FILTER_STR}${PARAMS_FILES_LOCKED_FILTER_STR}cipline_tech_object.save_device")
+    "*-${TCP_SOCKET_LOCKED_FILTER_STR}:${STDOUT_CAPTURE_LOCKED_FILTER_STR}:${CIPLINE_SAVE_DEVICE_FILTER_STR}")
 
 # Discover tests that use shared tcp_communicator socket and serialize them.
 gtest_discover_tests(main_test
@@ -664,7 +864,7 @@ gtest_discover_tests(main_test
 
 gtest_discover_tests(main_test
     DISCOVERY_TIMEOUT 30
-    TEST_FILTER "cipline_tech_object.save_device"
+    TEST_FILTER ${CIPLINE_SAVE_DEVICE_FILTER_STR}
     PROPERTIES RUN_SERIAL 1)
 
 # Тесты, которые захватывают stdout - выполняются последовательно
@@ -674,16 +874,120 @@ gtest_discover_tests(main_test
     TEST_FILTER ${STDOUT_CAPTURE_LOCKED_FILTER_STR}
     PROPERTIES RUN_SERIAL 1)
 
-# Tests that save the shared eeprom.bin/nvram.bin files of the
-# test working directory must not run in parallel with each other:
-# the atomic rename of nvram.bin.tmp raced between concurrent
-# ctest jobs (#1652).
-gtest_discover_tests(main_test
-    DISCOVERY_TIMEOUT 30
-    TEST_FILTER ${PARAMS_FILES_LOCKED_FILTER_STR}
-    PROPERTIES RESOURCE_LOCK params_files)
-
 # Discover all remaining tests.
 gtest_discover_tests(main_test
     DISCOVERY_TIMEOUT 30
     TEST_FILTER ${UNLOCKED_FILTER_STR})
+
+# Прогон main_test в одном процессе со случайным порядком тестов
+# (--gtest_shuffle) для отлова зависимостей от порядка выполнения
+# (см. issue #1501 и #1502). gtest печатает в лог сид выбранный
+# случайно, поэтому упавший порядок воспроизводится ключом
+# --gtest_random_seed.
+#
+# Каждый тест штатно исполняется своим отдельным процессом (см.
+# gtest_discover_tests выше), поэтому зависимости по общим файлам и
+# TCP-портам между тестами в CI не проявляются. Данный прогон
+# монопольный (RUN_SERIAL), чтобы не мешать штатным процессам.
+set(MAIN_TEST_SHUFFLE_FILTER
+    "analog_io_device.set_cmd:"
+    "analog_valve_ey.set_string_property:"
+    "cipline_tech_object.save_device:"
+    "counter.set_cmd:"
+    "delay_off_action.evaluate:"
+    "device_communicator.write_devices_states_service:"
+    "device_manager.clear_io_devices:"
+    "device_manager.get_device:"
+    "device_manager.save_device:"
+    "errors_manager.evaluate:"
+    "iolink_dev_test.converter_iolink_ao_get_state:"
+    "iolink_dev_test.temperature_e_iolink_tm311_get_error_description:"
+    "iolink_dev_test.temperature_e_iolink_tm311_get_state:"
+    "i_simple_error.modbus_client:"
+    "LuaManagerTest.*:"
+    "main_cycle.main_cycle:"
+    "OPCUA_server.evaluate:"
+    # Строки добавлены по CI-перемешиванию на Linux
+    # после обновления ветки: в однопроцессном
+    # прогоне эти тесты падают или портят
+    # соседей; их изоляция - отдельная работа.
+    "PAC_info.force_save_params_failure_logged:"
+    "PAC_info.is_emulator:"
+    "PAC_info_io_test.combined_errors_both:"
+    "ParamsRecipeAdapterTest.set_cmd:"
+    "ParamsRecipeManagerTest.evaluate:"
+    "ParamsRecipeManagerTest.save_device:"
+    "PID.direct_set_value:"
+    "PID.save_device:"
+    "pressure_e.pressure_e:"
+    "project_manager.lua_load_configuration:"
+    "project_manager.proc_main_params:"
+    "siren_lights_manager.siren_lights_manager:"
+    "SRAM.safe_save_create_error_logged_once:"
+    "SRAM.safe_save_write_error:"
+    "SRAM.storage_directory_create_error_logged:"
+    "SRAM.storage_directory_write_error_logged:"
+    "simple_error.save_as_Lua_str:"
+    "threshold_regulator.*:"
+    "toLuapp.tolua_PAC_dev_get_delta_millisec00:"
+    "uni_io_manager.read_inputs:"
+    "uni_io_manager.write_outputs:"
+    "valve_DO1_DI1_off.*:"
+    "valve_iolink_mix_proof.valve_iolink_mix_proof:"
+    "valve_iolink_shut_off_sorio.save_device:"
+    "valve_iolink_shut_off_thinktop.valve_iolink_shut_off_thinktop:"
+    "watchdog_bit.*:"
+    "watchdog_counter.*:"
+    "watchdog.set_property:"
+    "wages_eth.direct_set_tcp_buff:"
+    "wages_pxc_axl.direct_set_value:"
+    "wages_RS232.get_value_from_wages:"
+    "wash_action.finalize:")
+
+# Список известных грязных тестов: сами они в перемешивании не
+# участвуют и другим участвовать не дают. По мере исправления
+# зависимостей от порядка список должен сокращаться, записи
+# исправленного удаляются. Строки, помеченные issue, можно снять
+# после слияния соответствующих исправлений.
+string(REPLACE ";" "" MAIN_TEST_SHUFFLE_FILTER_STR
+    "${MAIN_TEST_SHUFFLE_FILTER}")
+
+# Отдельная пустая рабочая директория: штатные тесты оставляют в
+# build/ свои файлы (SRAM, профи, eeprom), а их наличие меняет
+# поведение тестов, поэтому прогон не должен зависеть от этого
+# осадка. При повторной конфигурации CMake эту директорию не
+# вычищает, поэтому перед каждым запуском ctest ее чистит
+# служебный тест фикстуры.
+add_test(NAME main_test.shuffle_order.setup
+    COMMAND ${CMAKE_COMMAND}
+        -Ddir=${CMAKE_BINARY_DIR}/shuffle_order_run
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/CleanTestRunDir.cmake)
+
+set_tests_properties(main_test.shuffle_order.setup
+    PROPERTIES FIXTURES_SETUP shuffle_run_dir)
+
+add_test(NAME main_test.shuffle_order
+    COMMAND $<TARGET_FILE:main_test>
+        --gtest_shuffle
+        --gtest_brief=1
+        --gtest_filter=-${MAIN_TEST_SHUFFLE_FILTER_STR})
+
+set_tests_properties(main_test.shuffle_order
+    PROPERTIES
+        WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/shuffle_order_run
+        RUN_SERIAL TRUE
+        FIXTURES_REQUIRED shuffle_run_dir)
+
+###############################################################################
+
+################# valgrind memcheck of the unit tests #########################
+
+# Run the unit-test binary under Valgrind memcheck when MEMORY_CHECK=ON.
+# The module registers no test on non-Linux platforms or without valgrind.
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/MemcheckTest.cmake")
+
+if(NOT ARP_DEVICE)
+    run_memcheck_test(main_test)
+endif()
+
+###############################################################################

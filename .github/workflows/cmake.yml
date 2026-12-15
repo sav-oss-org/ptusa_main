@@ -238,14 +238,44 @@ jobs:
             targets: "ptusa_main libptusa_main",
             run_tests: "false"
           }
+        # The lane is pinned to Ubuntu 22.04 so `Linux.7z` keeps
+        # running on older test hosts (`glibc` 2.35 baseline,
+        # see #1694). The newest-Ubuntu coverage moves to the
+        # test-only lane below. The `ubuntu-22.04` image
+        # retires 2027-04-17 (actions/runner-images#14254);
+        # migrate the lane before that date per #1697.
         - {
-            name: "Ubuntu Latest GCC",
+            name: "Ubuntu 22.04 GCC",
             artifact: "Linux.7z",
-            os: ubuntu-latest,
+            os: ubuntu-22.04,
             cc: "gcc",
             cxx: "g++",
             targets: "ptusa_main libptusa_main main_test main_performance_test",
             run_tests: "true"
+          }
+
+        # Full host build and test on the floating Ubuntu image:
+        # the release artifact stays on the pinned 22.04 lane for
+        # `glibc` portability (#1694), so this entry only keeps
+        # the newest toolchain and library coverage.
+        - {
+            name: "Ubuntu Latest GCC",
+            os: ubuntu-latest,
+            cc: "gcc",
+            cxx: "g++",
+            targets: "ptusa_main libptusa_main main_test main_performance_test",
+            run_tests: "true",
+            test_only: "true"
+          }
+
+        - {
+            name: "Ubuntu Latest GCC shuffle order",
+            os: ubuntu-latest,
+            cc: "gcc",
+            cxx: "g++",
+            targets: "main_test",
+            run_tests: "false",
+            shuffle_tests: "true"
           }
 
         - {
@@ -317,7 +347,7 @@ jobs:
           }
     steps:
     - name: Harden the runner (Audit all outbound calls)
-      uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+      uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
       with:
         egress-policy: audit
 
@@ -657,9 +687,59 @@ jobs:
           execute_process(COMMAND ccache -s)
         endif()
 
+    - name: Check ACF package format (AXCF2000EA only)
+      if: matrix.config.axc == 'AXCF2000EA'
+      shell: bash
+      working-directory: ${{ steps.cmake_build.outputs.build_dir }}
+      run: ctest -R acf_package --output-on-failure
+
+    # Local OCI package. apt-get update already ran in
+    # 'Install Linux build dependencies (autotools)'. SDK is at
+    # /opt/pxc/sdks/<axc>/<dir> from 'Install plcncli and PLCnext SDK'.
+    # cmake --install later does not pick up bin/apps: the install()
+    # rule is registered only if that directory exists at configure time.
+    - name: Build ACF package locally (AXCF2000EA only)
+      if: matrix.config.axc == 'AXCF2000EA'
+      shell: bash
+      env:
+        BUILD_DIR: ${{ steps.cmake_build.outputs.build_dir }}
+      run: |
+        set -euo pipefail
+        sudo apt-get install -y squashfs-tools
+        version=$(sed -n 's/^PTUSA_APP_VERSION:STRING=//p' \
+          "$BUILD_DIR/CMakeCache.txt")
+        test -n "$version"
+        IOL_MODE=local \
+          IOL_SDK=/opt/pxc/sdks/${{ matrix.config.axc }}/${{ matrix.config.dir }} \
+          cmake --build "$BUILD_DIR" --target acf_package
+        app=bin/apps/ptusamain-$version.app
+        unsquashfs -d pkg "$app"
+        find pkg -type f | sed 's|^pkg/||' | sort > files.txt
+        printf '%s\n' app_info.json ptusamain-oci.tar \
+          ptusamain.container | sort > expected.txt
+        diff expected.txt files.txt
+        grep -q '"identifier": "10000000000001"' \
+          pkg/app_info.json
+        grep -q "\"version\": \"$version.0\"" pkg/app_info.json
+        grep -q '"target": "AXC F 2000 EA"' pkg/app_info.json
+        tar -tf pkg/ptusamain-oci.tar > oci-names.txt
+        grep -qx index.json oci-names.txt
+        grep -qx oci-layout oci-names.txt
+        grep -q '^blobs/sha256/' oci-names.txt
+
+    - name: Upload ACF package (AXCF2000EA only)
+      if: matrix.config.axc == 'AXCF2000EA'
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: acf-app-AXCF2000EA
+        path: bin/apps/*.app
+        if-no-files-found: error
+
     # Install valgrind
     - name: Install valgrind on Linux
-      if: runner.os == 'Linux' && !matrix.config.preset
+      if: >-
+        runner.os == 'Linux' && !matrix.config.preset &&
+        matrix.config.shuffle_tests != 'true'
       shell: bash
       run: |
         sudo apt-get update
@@ -694,8 +774,10 @@ jobs:
           message("LUA_CPATH=\"$ENV{LUA_CPATH}\"")
         endif()
 
+        # The single-process shuffled pass has its own matrix
+        # entry, so keep it out of the parallel run here.
         execute_process(
-          COMMAND ctest -j ${N}
+          COMMAND ctest -j ${N} -E "^main_test\.shuffle_order"
           WORKING_DIRECTORY build
           RESULT_VARIABLE result
           OUTPUT_VARIABLE output
@@ -709,15 +791,48 @@ jobs:
           message(FATAL_ERROR "Running tests failed!")
         endif()
 
+    # The single-process shuffled pass runs in its own matrix
+    # entry: order dependencies (issue #1501) surface as a
+    # separate signal, and the serial pass no longer blocks the
+    # parallel ctest run of the regular suite.
+    - name: Run shuffled order pass
+      if: matrix.config.shuffle_tests == 'true'
+      shell: cmake -P {0}
+      run: |
+        execute_process(
+          COMMAND ctest -R "^main_test\.shuffle_order"
+            --output-on-failure
+          WORKING_DIRECTORY build
+          RESULT_VARIABLE result
+          OUTPUT_VARIABLE output
+          ERROR_VARIABLE output
+          ECHO_OUTPUT_VARIABLE ECHO_ERROR_VARIABLE
+        )
+        if (NOT result EQUAL 0)
+          string(REGEX MATCH "[0-9]+% tests.*[0-9.]+ sec.*$" test_results "${output}")
+          string(REPLACE "\n" "%0A" test_results "${test_results}")
+          message("::error::${test_results}")
+          message(FATAL_ERROR "Shuffled order run failed!")
+        endif()
+
+    # Coverage and benchmark uploads stay on the floating
+    # Ubuntu lane: the pinned 22.04 image ships an older lcov
+    # without the `mismatch` error class.
     - name: Install lcov (Linux only)
-      if: runner.os == 'Linux' && !matrix.config.preset
+      if: >-
+        runner.os == 'Linux' && !matrix.config.preset &&
+        matrix.config.shuffle_tests != 'true' &&
+        matrix.config.test_only == 'true'
       shell: bash
       run: |
         sudo apt-get update
         sudo apt-get install -y lcov
 
     - name: Create lcov report (Linux only)
-      if: runner.os == 'Linux' && !matrix.config.preset
+      if: >-
+        runner.os == 'Linux' && !matrix.config.preset &&
+        matrix.config.shuffle_tests != 'true' &&
+        matrix.config.test_only == 'true'
       shell: bash
       run: |
         lcov --capture --directory . --ignore-errors mismatch,inconsistent --output-file coverage.info
@@ -725,7 +840,10 @@ jobs:
         lcov --list coverage.info --ignore-errors mismatch,inconsistent # debug info
 
     - name: Upload coverage to Codecov (Linux only)
-      if: runner.os == 'Linux' && !matrix.config.preset
+      if: >-
+        runner.os == 'Linux' && !matrix.config.preset &&
+        matrix.config.shuffle_tests != 'true' &&
+        matrix.config.test_only == 'true'
       uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
       with:
         fail_ci_if_error: true
@@ -737,6 +855,8 @@ jobs:
       # merge queue ref (gh-readonly-queue/*), so skip queue runs.
       if: >-
         runner.os == 'Linux' && !matrix.config.preset &&
+        matrix.config.shuffle_tests != 'true' &&
+        matrix.config.test_only == 'true' &&
         github.event_name != 'merge_group'
       uses: benchmark-action/github-action-benchmark@4322e5726e6334590d251fc4f92bec0efafc45dc # v1.22.2
       with:
@@ -755,19 +875,133 @@ jobs:
         alert-comment-cc-users: '@idzm'
 
     - name: Install Strip
+      if: matrix.config.artifact
       run: |
         cmake --install ${{ steps.cmake_build.outputs.build_dir || 'build'}} --prefix instdir --strip
 
+    - name: Check glibc baseline of the Linux package
+      # The archive ships to test hosts older than the build
+      # image, so the required `GLIBC_*` symbol version must not
+      # exceed the Ubuntu 22.04 baseline (#1694).
+      if: matrix.config.artifact == 'Linux.7z'
+      shell: bash
+      run: |
+        set -eu
+        max_allowed="2.35"
+        max_req=$(find instdir -type f \( -name 'ptusa_main' \
+          -o -name '*.so' \) -exec objdump -T {} + 2>/dev/null |
+          grep -oE 'GLIBC_[0-9.]+' | sed 's/GLIBC_//' |
+          sort -V | tail -1)
+        echo "Required glibc: ${max_req:-none}, max allowed: ${max_allowed}"
+        if [ -z "${max_req}" ]; then
+          echo "::error::no GLIBC_* symbol versions found in the package"
+          exit 1
+        fi
+        if [ "$(printf '%s\n%s\n' "${max_req}" "${max_allowed}" |
+            sort -V | tail -1)" != "${max_allowed}" ]; then
+          echo "::error::Linux.7z needs glibc ${max_req}, over ${max_allowed} (#1694)"
+          exit 1
+        fi
+
     - name: Pack
+      if: matrix.config.artifact
       working-directory: instdir
       run: cmake -E tar cfv ../${{ matrix.config.artifact }} --format=7zip .
 
+    - name: Prepare artifact name
+      if: matrix.config.artifact
+      id: artifact_name
+      shell: cmake -P {0}
+      run: |
+        # Tie every uploaded archive to the checked-out commit so
+        # testers can tell PR builds apart (#1647). Official
+        # releases keep the plain names; the tag already pins the
+        # sources.
+        set(artifact "${{ matrix.config.artifact }}")
+        string(SUBSTRING "$ENV{GITHUB_SHA}" 0 8 sha8)
+        string(REGEX REPLACE "\.7z$" "" stem "${artifact}")
+        if("$ENV{GITHUB_EVENT_NAME}" STREQUAL "release")
+          set(name "${artifact}")
+        else()
+          set(name "${stem}-${sha8}.7z")
+        endif()
+        file(APPEND "$ENV{GITHUB_OUTPUT}" "name=${name}\n")
 
     - name: Upload
+      if: matrix.config.artifact
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
       with:
         path: ./${{ matrix.config.artifact }}
-        name: ${{ matrix.config.artifact }}
+        name: ${{ steps.artifact_name.outputs.name }}
+
+  memcheck:
+    name: Valgrind memcheck (Linux GCC)
+    needs: docs-only
+    if: >-
+      ${{
+        needs.docs-only.outputs.docs_only != 'true' &&
+        github.repository == 'sav-oss-org/ptusa_main' &&
+          (
+          github.event_name == 'push' ||
+          github.event_name == 'schedule' ||
+          github.event_name == 'merge_group' ||
+          github.event_name == 'workflow_dispatch' ||
+            (
+            github.event_name == 'pull_request_target' &&
+            github.event.pull_request.head.repo.full_name != github.repository &&
+              (
+              contains(github.event.pull_request.labels.*.name, 'safe to test') ||
+              github.event.pull_request.author_association == 'MEMBER' ||
+              github.event.pull_request.author_association == 'OWNER'
+              )
+            ) ||
+              (
+              github.event_name == 'pull_request' &&
+              github.event.pull_request.head.repo.full_name == github.repository
+              )
+          )
+      }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+    - name: Harden the runner (Audit all outbound calls)
+      uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+      with:
+        egress-policy: audit
+
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        # Trusted-author gating is in the job if; fetching the pull
+        # request head is deliberate so memcheck analyses the change.
+        # The fallback pins non-PR events (push, schedule,
+        # merge_group, workflow_dispatch) to the exact triggering
+        # commit instead of relying on the default ref of an empty
+        # input (same pattern as the other jobs).
+        ref: ${{ github.event.pull_request.head.sha || github.sha }}
+        submodules: 'recursive'
+        allow-unsafe-pr-checkout: 'true'
+
+    - name: Install valgrind and Linux build dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y unixodbc-dev valgrind yasm
+
+    - name: Configure with memcheck enabled
+      shell: bash
+      run: >
+        cmake -S . -B build
+        -D CMAKE_BUILD_TYPE=${{ env.BUILD_TYPE }}
+        -D MEMORY_CHECK=ON
+
+    - name: Build main_test
+      shell: bash
+      run: cmake --build build --target main_test --parallel
+
+    - name: Run memcheck test
+      shell: bash
+      working-directory: build
+      run: ctest -R main_test_memcheck --output-on-failure
 
   # The ruleset also requires the codecov/patch commit status and the
   # three matrix build names plus the SonarCloud result. All of them
@@ -826,6 +1060,7 @@ jobs:
             echo "posted passing status: $1"
           }
           matrix_desc="Docs- or workflow-only change, matrix skipped"
+          post "Ubuntu 22.04 GCC" "$matrix_desc"
           post "Ubuntu Latest GCC" "$matrix_desc"
           post "Windows Latest MSVC" "$matrix_desc"
           post "Windows Latest MinGW" "$matrix_desc"
@@ -833,6 +1068,37 @@ jobs:
             post "SonarCloud Code Analysis" \
               "Workflow-only change, no sources to analyze"
           fi
+  # The merge queue needs its own answer for the commit-check
+  # context: the gate lives in commit-check.yml, that workflow
+  # deliberately has no merge_group trigger, and a skipped run
+  # of it would report the commit-check name as skipped and
+  # shadow this very status. The queue already refuses to
+  # enqueue a pull request whose commit-check run is not green
+  # or skipped, and every group commit only replays those same
+  # pull-request commits on top of the base, so the passing
+  # status here re-states the pull-request gate instead of
+  # bypassing it. Every other required context is already
+  # reported by the matrix or the Sonar workflow behind the
+  # same merge_group event.
+  merge-queue-commit-check:
+    name: Report commit-check for the merge queue
+    if: github.event_name == 'merge_group'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      - name: Post passing commit-check status
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: >-
+          gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA"
+          -f state=success
+          -f context=commit-check
+          -f description="Pull-request commits already checked before enqueue"
+          -f target_url="$RUN_URL"
   # Cutting a release starts here: every master push extracts the
   # project() version from CMakeLists.txt and, when no release
   # carries that name yet, drafts a release. GitHub creates the
@@ -859,7 +1125,7 @@ jobs:
       contents: write
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 
@@ -954,7 +1220,7 @@ jobs:
             echo "falling back to GitHub generated notes"
           fi
           gh release create "$ver" --draft --target "$SHA" \
-            --title "ptusa_main $ver" \
+            --title "$ver" \
             --repo "$GITHUB_REPOSITORY" \
             "${notes_args[@]}" ||
             gh release view "$ver" --repo "$GITHUB_REPOSITORY" >/dev/null
@@ -980,7 +1246,7 @@ jobs:
       contents: write
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
         with:
           egress-policy: audit
 

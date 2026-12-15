@@ -22,21 +22,33 @@
 #include <io.h>
 #endif
 
+namespace
+{
+    /// Абсолютный вид пути на момент обращения: относительный путь
+    /// разрешается относительно текущего каталога процесса, абсолютный
+    /// возвращается как есть (#1689).
+    std::filesystem::path absolute_now( const std::filesystem::path& path )
+        {
+        std::error_code ec;
+        auto resolved = std::filesystem::absolute( path, ec );
+        if ( ec )
+            {
+            return path.lexically_normal();
+            }
+        return resolved.lexically_normal();
+        }
+}
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 SRAM::SRAM( const std::filesystem::path& file_name, u_int size ) :
     total_size( size )
     {
-    // Путь сохраняется в абсолютном виде, чтобы сообщения об ошибках были
-    // однозначными и не зависели от текущего каталога процесса.
-    std::error_code ec;
-    auto resolved = std::filesystem::absolute( file_name, ec );
-    if ( ec )
-        {
-        resolved = file_name;
-        }
-
-    file_path = resolved.lexically_normal();
+    // Путь хранится в заданном виде: относительный путь разрешается
+    // относительно текущего каталога процесса при каждом обращении,
+    // а не замораживается в конструкторе (#1689). Иначе синглтон
+    // params_manager привязывается к каталогу изолированного теста,
+    // который тот удаляет вместе с TempCwd.
+    file_path = file_name.lexically_normal();
     tmp_path = file_path.string() + ".tmp";
 
     // Каталог хранения подготавливается сразу, чтобы проверка свободного
@@ -50,7 +62,8 @@ SRAM::SRAM( const std::filesystem::path& file_name, u_int size ) :
 //-----------------------------------------------------------------------------
 void SRAM::ensure_storage_dir()
     {
-    const std::filesystem::path directory = file_path.parent_path();
+    const std::filesystem::path directory =
+        absolute_now( file_path ).parent_path();
 
     if ( directory.empty() )
         {
@@ -111,17 +124,21 @@ int SRAM::load_data()
     {
     zero_fill();
 
-    if ( std::error_code ec; !std::filesystem::exists( file_path, ec ) )
+    // Путь разрешается здесь, чтобы все операции и сообщения об ошибках
+    // использовали один и тот же абсолютный адрес (#1689).
+    const std::filesystem::path path = absolute_now( file_path );
+
+    if ( std::error_code ec; !std::filesystem::exists( path, ec ) )
         {
         G_LOG->notice( "SRAM() - File (%s) not found.",
-            file_path.string().c_str() );
+            path.string().c_str() );
         return 1;
         }
     else
         {
         G_LOG->notice( "SRAM() - File (%s) found, loading.",
-            file_path.string().c_str() );
-        auto f = fopen( file_path.string().c_str(), "rb" );
+            path.string().c_str() );
+        auto f = fopen( path.string().c_str(), "rb" );
 
         if ( f )
             {
@@ -133,7 +150,7 @@ int SRAM::load_data()
             if ( res == 0 )
                 {
                 G_LOG->error( "Error reading device (%s) : %s.\n",
-                    file_path.string().c_str(), strerror( errno ) );
+                    path.string().c_str(), strerror( errno ) );
                 return 3;
                 }
             // Если прочитано меньше, чем нужно, то выдаем предупреждение, но
@@ -144,14 +161,14 @@ int SRAM::load_data()
                 {
                 G_LOG->warning(
                     "SRAM() - Warning: fread (%s) read %zu of %u bytes.",
-                    file_path.string().c_str(), res, get_size() );
+                    path.string().c_str(), res, get_size() );
                 }
             }
         else
             {
             G_LOG->error(
                 "SRAM() - ERROR: Can't open device (%s) : %s.\n",
-                file_path.string().c_str(), strerror( errno ) );
+                path.string().c_str(), strerror( errno ) );
             return 2;
             }
         }
@@ -173,7 +190,19 @@ int SRAM::safe_save()
     //    3. rename( temp, target )
     //    4. fsync( directory ) - для Linux
 
-    if ( FILE* temp = fopen( tmp_path.string().c_str(), "w+b" ); !temp )
+    // Путь разрешается один раз, чтобы создание временного файла,
+    // перемещение и сообщения об ошибках использовали один и тот же
+    // абсолютный адрес (#1689).
+    const std::filesystem::path path = absolute_now( file_path );
+    const std::filesystem::path temp_path = absolute_now( tmp_path );
+
+    // Каталог хранилища мог стать недоступен к моменту сохранения,
+    // например, если процесс сменил рабочую директорию. Поэтому его
+    // наличие гарантируется прямо перед созданием временного файла
+    // (#1689).
+    ensure_storage_dir();
+
+    if ( FILE* temp = fopen( temp_path.string().c_str(), "w+b" ); !temp )
         {
         // errno нужно сохранить до обращения к другим
         // функциям, иначе он может быть перезаписан.
@@ -182,12 +211,12 @@ int SRAM::safe_save()
         if ( !error_logged )
             {
             G_LOG->error( "SRAM() - ERROR: Can't open file (%s) : %s.\n",
-                tmp_path.string().c_str(), strerror( err ) );
+                temp_path.string().c_str(), strerror( err ) );
             error_logged = true;
             }
 
         last_error_msg = "cannot create temporary file ("
-            + tmp_path.string() + ") : " + strerror( err );
+            + temp_path.string() + ") : " + strerror( err );
 
         return 1;
         }
@@ -208,7 +237,7 @@ int SRAM::safe_save()
                 + " of " + std::to_string( get_size() )
                 + " bytes";
             G_LOG->error( "SRAM() - ERROR: fwrite (%s): %s",
-                tmp_path.string().c_str(), last_error_msg.c_str() );
+                temp_path.string().c_str(), last_error_msg.c_str() );
             fclose( temp );
             return 2;
             }
@@ -231,7 +260,7 @@ int SRAM::safe_save()
                 {
                 G_LOG->error(
                     "SRAM() - ERROR: FlushFileBuffers (%s) failed (%lu).",
-                    file_path.string().c_str(), GetLastError() );
+                    path.string().c_str(), GetLastError() );
 
                 last_error_msg =
                     "flush of the temporary file failed";
@@ -248,15 +277,15 @@ int SRAM::safe_save()
         temp = nullptr;
 
 #ifdef WIN_OS
-        MoveFileExA( tmp_path.string().c_str(), file_path.string().c_str(),
+        MoveFileExA( temp_path.string().c_str(), path.string().c_str(),
             MOVEFILE_REPLACE_EXISTING );
 #else
         std::error_code ec;
-        std::filesystem::rename( tmp_path, file_path, ec );
+        std::filesystem::rename( temp_path, path, ec );
         if ( ec )
             {
             G_LOG->error( "SRAM() - ERROR: Can't rename (%s) to (%s) : %s.\n",
-                tmp_path.string().c_str(), file_path.string().c_str(),
+                temp_path.string().c_str(), path.string().c_str(),
                 ec.message().c_str() );
             last_error_msg =
                 "cannot replace the parameters file : "
@@ -264,7 +293,7 @@ int SRAM::safe_save()
             return 3;
             }
 
-        if ( auto dir = open( tmp_path.parent_path().string().c_str(), O_RDONLY );
+        if ( auto dir = open( temp_path.parent_path().string().c_str(), O_RDONLY );
             dir != -1 )
             {
             fsync( dir );
@@ -279,7 +308,7 @@ int SRAM::safe_save()
                 std::chrono::microseconds>( end - start ).count();
             G_LOG->debug( "SRAM::safe_save() - write time: %lld us (%s).",
                 static_cast<long long>( duration ),
-                file_path.string().c_str() );
+                path.string().c_str() );
             }
         }
 
@@ -313,7 +342,7 @@ u_int SRAM::get_size() const
 //-----------------------------------------------------------------------------
 std::filesystem::path SRAM::get_directory() const
     {
-    return file_path.parent_path();
+    return absolute_now( file_path ).parent_path();
     }
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------

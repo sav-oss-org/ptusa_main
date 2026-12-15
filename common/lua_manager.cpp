@@ -664,9 +664,9 @@ void lua_manager::note_lua_error( lua_State* L, const char* message )
         }
     else if ( res >= i_log::C_BUFF_SIZE )
         {
-        // snprintf вернул длину обрезанного сообщения: она
-        // указывает за конец буфера.
-        res = static_cast< int >( strlen( G_LOG->msg ) );
+        // snprintf усёк сообщение: в буфере осталось
+        // ровно C_BUFF_SIZE - 1 символов и нуль-терминатор.
+        res = i_log::C_BUFF_SIZE - 1;
         }
     if ( res > 0 && G_LOG->msg[ res - 1 ] != '\n'
         && res + 1 < i_log::C_BUFF_SIZE )
