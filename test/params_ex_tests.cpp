@@ -2,6 +2,7 @@
 #include "temp_cwd.h"
 
 #include "PAC_info.h"
+#include "lua_manager.h"
 
 #ifdef LINUX_OS
 #include <cerrno>
@@ -59,6 +60,43 @@ TEST( params_manager, evaluate_saves_after_intervals )
 
     info->par[ PAC_info::P_STABLE_SAVE_DELAY_MS ] = stable_delay;
     info->par[ PAC_info::P_MIN_SAVE_INTERVAL_MS ] = min_interval;
+    }
+
+TEST( params_manager, final_init_devices_before_user_init_params )
+    {
+    // Пользовательская функция user_init_params() вызывается из
+    // init_params() технологических объектов, поэтому параметры
+    // устройств из описания main.io задаются раньше. Иначе значения из
+    // user_init_params() перезаписываются при сбросе параметров (#1391).
+    TempCwd cwd{ "params_manager.final_init_devices_before_user" };
+
+    auto L = lua_open();
+    G_LUA_MANAGER->set_Lua( L );
+    // Обе функции пишут одно значение: должно остаться значение,
+    // заданное последней функцией, то есть user_init_params().
+    ASSERT_EQ( 0, luaL_dostring( L, R"(
+        value = ""
+        system = {}
+        function system:init_devices_params()
+            value = "main.io"
+        end
+        function init_params()
+            value = "user_init_params"
+        end
+        )" ) );
+
+    auto pm = params_manager::get_instance();
+    pm->init( 0 );
+    // Обнулённая контрольная сумма вызывает сброс параметров к значениям
+    // по умолчанию, как команда RESET_PARAMS (system 101).
+    pm->reset_CRC_mem();
+    pm->final_init();
+
+    lua_getglobal( L, "value" );
+    EXPECT_STREQ( "user_init_params", lua_tostring( L, -1 ) );
+    lua_pop( L, 1 );
+
+    G_LUA_MANAGER->free_Lua();
     }
 
 TEST( params_manager, reserve_params_region )
