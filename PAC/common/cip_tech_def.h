@@ -962,6 +962,7 @@ class cipline_tech_object : public tech_object
         int ForceRet( int val );
         void ResetStat();
         bool waterTankIsEmpty();
+        bool isWaterTankDisabled() const;
         ///Базовые функции. При необходимости могут вызываться из Lua. Могут быть переопределены.
         int _DoStep( int step_to_do );  //Выполнение шага, заданного параметром.
         int _GoToStep( int cur, int param );  //Переход к следующему шагу.
