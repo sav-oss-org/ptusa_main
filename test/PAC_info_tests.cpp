@@ -4,6 +4,7 @@
 #include "lua_manager.h"
 #include "param_ex.h"
 #include "build_info.h"
+#include "temp_cwd.h"
 #include <cstdio>
 #include <cstring>
 #include <cerrno>
@@ -133,6 +134,11 @@ TEST( PAC_info, reload_restrictions )
 
 TEST( PAC_info, set_cmd )
     {
+    // Команды сброса и сохранения параметров пишут eeprom.bin и
+    // nvram.bin в текущий каталог, поэтому тест работает в
+    // собственном временном каталоге (#1658).
+    TempCwd cwd{ "PAC_info.set_cmd" };
+
     auto L = lua_open();
     G_LUA_MANAGER->set_Lua( L );
 
@@ -204,6 +210,10 @@ namespace
 
 TEST( PAC_info, force_save_params_failure_logged )
     {
+    // Файлы параметров теста не должны попадать в общий каталог
+    // ctest (#1658).
+    TempCwd cwd{ "PAC_info.force_save_params_failure_logged" };
+
     // SRAM::safe_save() writes its create error only once, but the
     // manual save command must report every failure to the log
     // (see #1586), so two forced saves in a row produce two errors.
