@@ -695,8 +695,8 @@ TEST( cipline_tech_object, final_rinsing_without_water_tank )
         "TEST_V07", device::DT_DO, device::DST_DO_VIRT );
     cip1.V07 = static_cast<i_DO_device*>( &water_tank_valve );
 
-    const int final_rinsing_steps[] = { 83, 84, 85, 86, 91 };
-    for ( auto step : final_rinsing_steps )
+    const int FINAL_RINSING_STEPS[] = { 83, 84, 85, 86, 91 };
+    for ( auto step : FINAL_RINSING_STEPS )
         {
         for ( int use_runtime_param = 0; use_runtime_param < 2;
             ++use_runtime_param )
