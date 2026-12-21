@@ -6,19 +6,22 @@
 #
 # into:
 #
-#   build(deps): Bump `open62541` from `d1173cc` to `a9d7e2f`
+#   build(deps): Bump `open62541` to `a9d7e2f`
 #
 # Dependency paths collapse to the leaf name (the `deps/...`
 # submodule path and the `org/action` reference alike), the
-# internal `in the <group> group` suffix is dropped, and every
-# dependency token is wrapped in backticks. A named title always
-# describes one update (bulk grouped titles do not match), and
-# the `in <path>` suffix of pip manifest files stays. Only an
+# `from <old version>` segment is dropped because the previous
+# version is visible in the pull request anyway and the shorter
+# title reads better (issue #1725), the internal
+# `in the <group> group` suffix is dropped, and every dependency
+# token is wrapped in backticks. A named title always describes
+# one update (bulk grouped titles do not match), and the
+# `in <path>` suffix of pip manifest files stays. Only an
 # optional leading conventional `type(scope): ` prefix is
 # accepted, so unrelated titles that merely mention `Bump ` stay
-# untouched. An existing backtick does not skip the rewrite;
-# convergence relies on the
-# formatted title equaling the current one (issue #1608, the gaps
+# untouched. The rewritten short form matches again, so a
+# reformat converges on `already formatted`; an existing
+# backtick does not skip the rewrite (issue #1608, the gaps
 # found in #1664, leaf names following the manual retitle in
 # #1663).
 #
@@ -80,8 +83,10 @@ jobs:
               }
             }
             const title = pr.title;
+            // The `from <old version>` segment is optional so the
+            // already shortened titles reformat to themselves.
             const m = title.match(
-              /^((?:[A-Za-z][A-Za-z0-9_]*(?:\([^)]*\))?: )?)Bump (\S+) from `?([^`\s]+)`? to `?([^`\s]+)`?(?: in (\S+))?(?: in the (.+) group)?$/
+              /^((?:[A-Za-z][A-Za-z0-9_]*(?:\([^)]*\))?: )?)Bump (\S+)(?: from `?([^`\s]+)`?)? to `?([^`\s]+)`?(?: in (\S+))?(?: in the (.+) group)?$/
             );
             if (!m) {
               core.info('Title does not match the Bump form; kept.');
@@ -90,8 +95,9 @@ jobs:
               if (dep.includes('/')) {
                 dep = dep.slice(dep.lastIndexOf('/') + 1);
               }
-              let next = m[1] + ['Bump', q(dep), 'from',
-                                 q(bare(m[3])), 'to',
+              //m[3] carries the old version and stays out of the
+              //title on purpose (issue #1725).
+              let next = m[1] + ['Bump', q(dep), 'to',
                                  q(bare(m[4]))].join(' ');
               if (m[5]) {
                 next += ' in ' + q(bare(m[5]));
