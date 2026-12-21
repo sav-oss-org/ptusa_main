@@ -145,9 +145,10 @@ from `CMakePresets.json`.
   proposed changes.
 - Write comments as complete sentences and end them with a
   period.
-- C++: prefer C++17 features and `auto` for type inference, use
-  RAII and the standard library over custom implementations,
-  follow existing naming conventions.
+- C++: prefer C++20 features available on the oldest CI
+  toolchain (GCC 11.4, PLCnext SDK 2024 LTS) and `auto` for
+  type inference, use RAII and the standard library over custom
+  implementations, follow existing naming conventions.
 - Initialization: prefer brace initialization for new variables
   and class members (`bool error_logged{ false };`),
   value-initialize pointers with braces, keep `auto x = expr;`
