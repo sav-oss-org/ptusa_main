@@ -18,8 +18,9 @@ extern "C"
     class_gc_event) to the class metatable itself via mapinheritance.
     Lua 5.4+ also finalizes tables that have a __gc metamethod, and
     class_gc_event dereferenced the NULL result of lua_touserdata() for
-    such tables.  Without the guarded __gc registration of
-    deps/toluapp/lua51compat.h this test crashes.
+    such tables.  Without the lua_isuserdata guard added to
+    class_gc_event in the sav-oss-org/toluapp fork this test
+    crashes.
 */
 
 TEST(toluaapp_gc_test, class_metatable_finalization_does_not_crash)
