@@ -20,7 +20,7 @@ git submodule update --init --recursive
 **ptusa_main** is an industrial automation C++ project for
 process control systems (APCS). CMake builds it, Google Test
 covers unit tests, Google Benchmark covers performance, and the
-control logic is implemented in Lua 5.1 scripts. Targets: Linux
+control logic is implemented in Lua 5.5 scripts. Targets: Linux
 (GCC), Windows (Visual Studio) and PLCnext cross builds.
 
 Main directories: `PAC/` (controller code), `common/` (shared
@@ -157,7 +157,7 @@ from `CMakePresets.json`.
 - CMake: keep the 3.13 minimum version, modern practices and
   cross-platform compatibility; document custom functions and
   macros.
-- Lua: keep Lua 5.1 compatibility; document complex automation
+- Lua: keep Lua 5.5 compatibility; document complex automation
   sequences.
 - Follow `docs/style.md` for the detailed project style.
 

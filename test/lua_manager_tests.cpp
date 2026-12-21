@@ -136,8 +136,8 @@ TEST_F( LuaManagerTest, init_system_scripts_execution_failure )
     {
     lua_manager::reset_lua_error_count();
 
-    subhook_t hook_luaL_loadfile = subhook_new( (void*)&luaL_loadfile,
-        (void*)&mock_luaL_loadfile_failure, SUBHOOK_64BIT_OFFSET );
+    subhook_t hook_luaL_loadfile = subhook_new( (void*)&luaL_loadfilex,
+        (void*)&mock_luaL_loadfilex_failure, SUBHOOK_64BIT_OFFSET );
     subhook_install( hook_luaL_loadfile );
 
     EXPECT_EQ( 1, G_LUA_MANAGER->init( nullptr, "", "", "" ) );
@@ -175,8 +175,8 @@ TEST_F( LuaManagerTest, init_luaL_loadfile_failure )
     {
     lua_manager::reset_lua_error_count();
 
-    subhook_t hook_luaL_loadfile = subhook_new( (void*)luaL_loadfile,
-        (void*)mock_luaL_loadfile_failure_2, SUBHOOK_64BIT_OFFSET );
+    subhook_t hook_luaL_loadfile = subhook_new( (void*)luaL_loadfilex,
+        (void*)mock_luaL_loadfilex_failure_2, SUBHOOK_64BIT_OFFSET );
     subhook_install( hook_luaL_loadfile );
     mock_project_manager* prj_mock = new mock_project_manager();
     mock_params_manager* par_mock = new mock_params_manager();
@@ -205,7 +205,7 @@ TEST_F( LuaManagerTest, init_lua_pcall_failure )
     lua_manager::reset_lua_error_count();
 
     subhook_t hook_lua_pcall = subhook_new(
-        (void*)lua_pcall, (void*)mock_lua_pcall_failure, SUBHOOK_64BIT_OFFSET );
+        (void*)lua_pcallk, (void*)mock_lua_pcallk_failure, SUBHOOK_64BIT_OFFSET );
     subhook_install( hook_lua_pcall );
     // FILE_CNT скриптов, get_PAC_id и init_devices_rt_params должны пройти,
     // чтобы ошибкой завершился только pcall основного скрипта.
@@ -276,7 +276,7 @@ TEST_F( LuaManagerTest, init_init_objects_failure )
 void test_PAC_name( int extra_calls_count )
     {
     subhook_t hook_lua_pcall = subhook_new(
-        (void*)lua_pcall, (void*)mock_lua_pcall_failure, SUBHOOK_64BIT_OFFSET );
+        (void*)lua_pcallk, (void*)mock_lua_pcallk_failure, SUBHOOK_64BIT_OFFSET );
     subhook_install( hook_lua_pcall );
 
     set_lua_pcall_success_calls_before_failure( FILE_CNT + extra_calls_count );
@@ -330,7 +330,7 @@ TEST_F( LuaManagerTest, void_exec_lua_method_success )
 TEST_F( LuaManagerTest, void_exec_lua_method_failure )
     {
     subhook_t hook_lua_pcall = subhook_new(
-        (void*)lua_pcall, (void*)mock_lua_pcall_failure, SUBHOOK_64BIT_OFFSET );
+        (void*)lua_pcallk, (void*)mock_lua_pcallk_failure, SUBHOOK_64BIT_OFFSET );
     subhook_install( hook_lua_pcall );
     set_lua_pcall_success_calls_before_failure( 0 );
 
@@ -365,7 +365,7 @@ TEST_F( LuaManagerTest, char_no_param_exec_lua_method_success )
 TEST_F( LuaManagerTest, char_no_param_exec_lua_method_failure )
     {
     subhook_t hook_lua_pcall = subhook_new(
-        (void*)lua_pcall, (void*)mock_lua_pcall_failure, SUBHOOK_64BIT_OFFSET );
+        (void*)lua_pcallk, (void*)mock_lua_pcallk_failure, SUBHOOK_64BIT_OFFSET );
     subhook_install( hook_lua_pcall );
     set_lua_pcall_success_calls_before_failure( 0 );
 
@@ -402,7 +402,7 @@ TEST_F( LuaManagerTest, char_exec_lua_method_success )
 TEST_F( LuaManagerTest, char_exec_lua_method_failure )
     {
     subhook_t hook_lua_pcall = subhook_new(
-        (void*)lua_pcall, (void*)mock_lua_pcall_failure, SUBHOOK_64BIT_OFFSET );
+        (void*)lua_pcallk, (void*)mock_lua_pcallk_failure, SUBHOOK_64BIT_OFFSET );
     subhook_install( hook_lua_pcall );
     set_lua_pcall_success_calls_before_failure( 0 );
 
@@ -439,7 +439,7 @@ TEST_F( LuaManagerTest, int_exec_lua_method_success )
 TEST_F( LuaManagerTest, int_exec_lua_method_failure )
     {
     subhook_t hook_lua_pcall = subhook_new(
-        (void*)lua_pcall, (void*)mock_lua_pcall_failure, SUBHOOK_64BIT_OFFSET );
+        (void*)lua_pcallk, (void*)mock_lua_pcallk_failure, SUBHOOK_64BIT_OFFSET );
     subhook_install( hook_lua_pcall );
     set_lua_pcall_success_calls_before_failure( 0 );
 
@@ -475,7 +475,7 @@ TEST_F( LuaManagerTest, int_2_exec_lua_method_success )
 TEST_F( LuaManagerTest, int_2_exec_lua_method_failure )
     {
     subhook_t hook_lua_pcall = subhook_new(
-        (void*)lua_pcall, (void*)mock_lua_pcall_failure, SUBHOOK_64BIT_OFFSET );
+        (void*)lua_pcallk, (void*)mock_lua_pcallk_failure, SUBHOOK_64BIT_OFFSET );
     subhook_install( hook_lua_pcall );
     set_lua_pcall_success_calls_before_failure( 0 );
 
@@ -511,7 +511,7 @@ TEST_F( LuaManagerTest, int_no_param_exec_lua_method_success )
 TEST_F( LuaManagerTest, int_no_param_exec_lua_method_failure )
     {
     subhook_t hook_lua_pcall = subhook_new(
-        (void*)lua_pcall, (void*)mock_lua_pcall_failure, SUBHOOK_64BIT_OFFSET );
+        (void*)lua_pcallk, (void*)mock_lua_pcallk_failure, SUBHOOK_64BIT_OFFSET );
     subhook_install( hook_lua_pcall );
     set_lua_pcall_success_calls_before_failure( 0 );
 
@@ -550,7 +550,7 @@ TEST_F( LuaManagerTest, user_object_exec_lua_method_success )
 TEST_F( LuaManagerTest, user_object_exec_lua_method_failure )
     {
     subhook_t hook_lua_pcall = subhook_new(
-        (void*)lua_pcall, (void*)mock_lua_pcall_failure, SUBHOOK_64BIT_OFFSET );
+        (void*)lua_pcallk, (void*)mock_lua_pcallk_failure, SUBHOOK_64BIT_OFFSET );
     subhook_install( hook_lua_pcall );
     set_lua_pcall_success_calls_before_failure( 0 );
 
@@ -583,7 +583,7 @@ TEST_F( LuaManagerTest, exec_Lua_str_failure )
     lua_manager::reset_lua_error_count();
 
     subhook_t hook_lua_pcall = subhook_new(
-        (void*)lua_pcall, (void*)mock_lua_pcall_failure, SUBHOOK_64BIT_OFFSET );
+        (void*)lua_pcallk, (void*)mock_lua_pcallk_failure, SUBHOOK_64BIT_OFFSET );
     subhook_install( hook_lua_pcall );
     set_lua_pcall_success_calls_before_failure( 0 );
 
@@ -659,7 +659,7 @@ TEST_F( LuaManagerTest, reload_script_exceeded_script_number_failure )
 
 TEST( lua_manager, reload_script_negative_script_number_failure )
     {
-    auto L = lua_open();
+    auto L = luaL_newstate();
     G_LUA_MANAGER->set_Lua( L );
     char ans[ 100 ] = {};
     EXPECT_EQ( 1, G_LUA_MANAGER->reload_script(
@@ -718,7 +718,7 @@ TEST_F( LuaManagerTest, reload_script_luaL_dofile_failure )
     need_free_Lua_state = true;
 
     subhook_t hook_lua_pcall = subhook_new(
-        (void*)lua_pcall, (void*)mock_lua_pcall_failure, SUBHOOK_64BIT_OFFSET );
+        (void*)lua_pcallk, (void*)mock_lua_pcallk_failure, SUBHOOK_64BIT_OFFSET );
     subhook_install( hook_lua_pcall );
     set_lua_pcall_success_calls_before_failure( 0 );
 
@@ -739,7 +739,7 @@ TEST_F( LuaManagerTest, reload_script_luaL_dofile_failure )
 
 TEST( lua_manager, error_trace )
     {
-    auto L = lua_open();
+    auto L = luaL_newstate();
     G_LUA_MANAGER->set_Lua( L );
     lua_manager::use_print_stack_traceback();
 
@@ -763,8 +763,8 @@ TEST( lua_manager, error_trace )
 // оставляет ровно C_BUFF_SIZE - 1 символов с нуль-терминатором.
 TEST( lua_manager, error_trace_truncated_message )
     {
-    auto L = lua_open();
-    // lua_open() не открывает библиотеки, а нужен error().
+    auto L = luaL_newstate();
+    // luaL_newstate() не открывает библиотеки, а нужен error().
     luaL_openlibs( L );
     G_LUA_MANAGER->set_Lua( L );
     lua_manager::no_print_stack_traceback();
@@ -791,7 +791,7 @@ TEST( lua_manager, error_trace_truncated_message )
 
 TEST( lua_manager, get_lua_error_count )
     {
-    auto L = lua_open();
+    auto L = luaL_newstate();
     luaL_openlibs( L );
     G_LUA_MANAGER->set_Lua( L );
 
@@ -874,7 +874,7 @@ TEST( lua_manager, get_lua_error_count )
 
 TEST( lua_manager, exec_lua_method_preserves_caller_stack )
     {
-    auto L = lua_open();
+    auto L = luaL_newstate();
     G_LUA_MANAGER->set_Lua( L );
 
     EXPECT_EQ( 0, luaL_dostring( L,
@@ -921,7 +921,7 @@ TEST( lua_manager, exec_lua_method_preserves_caller_stack )
 
 TEST( lua_manager, last_lua_error )
     {
-    auto L = lua_open();
+    auto L = luaL_newstate();
     luaL_openlibs( L );
     G_LUA_MANAGER->set_Lua( L );
 
@@ -969,7 +969,7 @@ TEST( lua_manager, check_file )
 
 TEST( lua_manager, init )
     {
-    auto L = lua_open();
+    auto L = luaL_newstate();
     G_LUA_MANAGER->set_Lua( L );
 
     // Так как не загружен соответствующий модуль package, то init должен
