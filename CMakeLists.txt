@@ -262,13 +262,12 @@ elseif(WIN32)
                PAC_control_projects/main_control_prg/version.rc)
     endif()
 
-    # Regenerating the tolua++ bindings runs the `toluapp` generator, whose
-    # embedded Lua scripts still rely on Lua 5.1 semantics (the implicit
-    # `arg` table in varargs) and abort on Lua 5.2+ with
-    # "attempt to index a nil value (global arg)."  Until the scripts in
-    # the toluapp submodule are ported, PAC_dev_lua.cpp is kept in VCS like
-    # on Linux; regeneration can be requested explicitly with
-    # -DTOLUA_REGENERATE=ON once the generator is compatible again.
+    # The `toluapp` generator (its Lua scripts are embedded into the
+    # executable) runs on modern Lua since the fork release 1.0.95
+    # (sav-oss-org/toluapp#2), so PAC_dev_lua.cpp can be regenerated on
+    # demand.  The option defaults to OFF: like on Linux the generated
+    # file is kept in VCS, and regeneration is not reproducible because
+    # the entry order depends on the `pairs` iteration order.
     option(TOLUA_REGENERATE
         "Regenerate PAC_dev_lua.cpp from PAC_dev.hh during the build" OFF)
     if(TOLUA_REGENERATE)
