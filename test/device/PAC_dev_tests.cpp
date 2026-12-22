@@ -4258,6 +4258,11 @@ class valve_iolink_shut_off_thinktop_testable : public valve_iolink_shut_off_thi
             start_switch_time = time;
             }
 
+        uint32_t get_start_switch_time() const
+            {
+            return start_switch_time;
+            }
+
         void prepare_intermediate_position()
             {
             in_info.st = true;
@@ -4437,6 +4442,115 @@ TEST( valve_iolink_shut_off_thinktop, seat_pulse_held_while_window_active )
     // После снятия шаг снова доступен для промывки.
     V1.set_state( valve::V_LOWER_SEAT );
     EXPECT_TRUE( V1.out_info->pulse );
+
+    G_PAC_INFO()->emulation_on();
+    }
+
+TEST( valve_iolink_shut_off_thinktop,
+    seat_pulse_reports_sv1_state_while_active )
+    {
+    scoped_fake_clock vclock;
+    valve_iolink_shut_off_thinktop_testable V1( "V1" );
+    G_PAC_INFO()->emulation_off();
+
+    V1.set_cmd( "P_FB", 0, 1 );        // Включаем проверку обратных связей.
+    V1.set_cmd( "P_ON_TIME", 0, 100 ); // Задаем время проверки ОС.
+
+    V1.set_state( valve::V_OFF );
+    V1.prepare_intermediate_position(); // Битов крайнего положения нет.
+
+    V1.set_state( valve::V_ON );
+    vclock.advance( 200 ); // P_ON_TIME истек, клапан не подтвердил ход.
+
+    // Без импульса промежуточное положение - ошибка обратной связи.
+    EXPECT_EQ( valve::VX_OFF_FB_ERR, V1.get_state() );
+
+    // На время импульса состояние отчитывается по SV1, ОС не проверяется.
+    V1.set_state( valve::V_PULSE );
+    EXPECT_EQ( valve::V_ON, V1.get_valve_state() );
+    EXPECT_TRUE( V1.get_fb_state() );
+    EXPECT_EQ( valve::VX_ON_FB_OK, V1.get_state() );
+    EXPECT_TRUE( V1.out_info->pulse );
+    EXPECT_TRUE( V1.out_info->sv1 );
+
+    // После снятия импульса состояние само сбрасывается в активное
+    // положение: клапан вернулся в крайнее положение.
+    V1.in_info.main = true;
+    vclock.advance( 550 ); // Минимальная выдержка истекла, команд нет.
+    V1.update_seat_pulse();
+    EXPECT_FALSE( V1.out_info->pulse );
+    EXPECT_EQ( valve::V_ON, V1.get_valve_state() );
+    EXPECT_EQ( valve::VX_ON_FB_OK, V1.get_state() );
+
+    // Одиночная команда (вручную или из программы) тоже обязана снять
+    // импульс, не оставив состояние в положении очистки.
+    V1.set_state( valve::V_PULSE );
+    EXPECT_TRUE( V1.out_info->pulse );
+    EXPECT_EQ( valve::V_ON, V1.get_valve_state() );
+
+    vclock.advance( 550 );
+    V1.update_seat_pulse();
+    EXPECT_FALSE( V1.out_info->pulse );
+    EXPECT_EQ( valve::VX_ON_FB_OK, V1.get_state() );
+
+    G_PAC_INFO()->emulation_on();
+    }
+
+TEST( valve_iolink_shut_off_thinktop,
+    seat_pulse_restarts_switch_timer )
+    {
+    scoped_fake_clock vclock;
+    valve_iolink_shut_off_thinktop_testable V1( "V1" );
+    G_PAC_INFO()->emulation_off();
+
+    V1.set_state( valve::V_OFF );
+
+    // Старт импульса запускает таймер переключения клапана.
+    V1.set_start_switch_time( vclock.now() - 10'000 );
+    V1.set_state( valve::V_PULSE );
+    EXPECT_EQ( vclock.now(), V1.get_start_switch_time() );
+
+    // Циклическое удержание окна таймер не перезапускает.
+    vclock.advance( 120 );
+    V1.set_state( valve::V_PULSE );
+    EXPECT_EQ( vclock.now() - 120, V1.get_start_switch_time() );
+
+    // И снятие импульса тоже, чтобы после частичного хода у клапана был
+    // обычный P_ON_TIME на возврат в конечное положение.
+    vclock.advance( 550 );
+    V1.update_seat_pulse();
+    EXPECT_EQ( vclock.now(), V1.get_start_switch_time() );
+
+    // Немедленная остановка неимпульсной командой тоже перезапускает.
+    V1.set_state( valve::V_PULSE );
+    V1.set_state( valve::V_OFF );
+    EXPECT_EQ( vclock.now(), V1.get_start_switch_time() );
+
+    G_PAC_INFO()->emulation_on();
+    }
+
+TEST( valve_iolink_shut_off_thinktop,
+    seat_pulse_keeps_real_errors )
+    {
+    scoped_fake_clock vclock;
+    valve_iolink_shut_off_thinktop_testable V1( "V1" );
+    G_PAC_INFO()->emulation_off();
+
+    V1.set_cmd( "P_FB", 0, 1 ); // Обратная связь включена.
+
+    V1.set_state( valve::V_PULSE );
+    EXPECT_TRUE( V1.out_info->pulse );
+
+    // Реальную ошибку прибора импульс не подавляет.
+    V1.set_err( 16 );
+    EXPECT_FALSE( V1.get_fb_state() );
+    EXPECT_LT( V1.get_state(), 0 );
+
+    V1.set_err( 0 );
+
+    // Без ошибки на время импульса ОС по-прежнему не проверяется.
+    EXPECT_TRUE( V1.get_fb_state() );
+    EXPECT_GE( V1.get_state(), 0 );
 
     G_PAC_INFO()->emulation_on();
     }

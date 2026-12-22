@@ -813,12 +813,16 @@ class valve_iolink_shut_off_thinktop : public valve
         /// окна его не обновляют. Вызывается из evaluate_io.
         void update_seat_pulse();
 
-        /// @brief Немедленно снимает импульс очистки и разблокирует
-        /// перезапуск на следующем шаге промывки.
+        /// @brief Немедленно снимает импульс очистки, перезапускает таймер
+        /// переключения и разблокирует перезапуск на следующем шаге
+        /// промывки.
         void stop_seat_pulse();
 
         // Минимальная длительность импульса очистки по IODD ThinkTop.
         static constexpr uint32_t PULSE_HOLD_MS = 500;
+
+        // Бит импульса очистки сейчас удерживается.
+        bool pulse_active{ false };
 
         bool pulse_armed = false;
         uint32_t pulse_start_time = 0;

@@ -2055,6 +2055,13 @@ valve::VALVE_STATE valve_iolink_shut_off_thinktop::get_valve_state() const
         return valve::get_valve_state();
         }
 
+    // Пока активен импульс очистки, клапан находится в частичном ходе,
+    // поэтому состояние отчитывается по команде SV1 (#1685).
+    if ( pulse_active )
+        {
+        return out_info && out_info->sv1 ? V_ON : V_OFF;
+        }
+
     if ( in_info.de_en ) return V_OFF;
     if ( in_info.main ) return V_ON;
 
@@ -2136,6 +2143,10 @@ bool valve_iolink_shut_off_thinktop::get_fb_state() const
         }
 
     if ( in_info.err ) return false;
+
+    // На время частичного хода ОС не проверяем, но проверенные выше
+    // ошибки IOLink и прибора не подавляем (#1685).
+    if ( pulse_active ) return true;
 
     if ( get_delta_millisec( start_switch_time ) <
         get_par( valve::P_ON_TIME, 0 ) )
@@ -2223,52 +2234,66 @@ int valve_iolink_shut_off_thinktop::set_cmd( const char* prop, u_int idx, double
 //-----------------------------------------------------------------------------
 void valve_iolink_shut_off_thinktop::direct_set_state( int new_state )
     {
-    if ( G_PAC_INFO()->is_emulator() ) return valve::direct_set_state( new_state );
-
-    switch ( new_state )
+    // ThinkTop V50 моет седло по переднему фронту импульса, а окно
+    // промывки вызывает set_state каждый цикл, поэтому взводим импульс
+    // один раз за шаг и SV1 не трогаем (#1685).
+    if ( new_state == V_PULSE || new_state == V_UPPER_SEAT ||
+        new_state == V_LOWER_SEAT )
         {
-        case V_PULSE:
-        case V_UPPER_SEAT:
-        case V_LOWER_SEAT:
-            // ThinkTop V50 моет седло по переднему фронту импульса,
-            // а окно промывки вызывает set_state каждый цикл, поэтому
-            // взводим импульс один раз за шаг и SV1 не трогаем (#1685).
-            if ( !pulse_armed )
-                {
-                pulse_armed = true;
-                pulse_start_time = get_millisec();
-                }
-            pulse_last_cmd_time = get_millisec();
-            out_info->pulse = true;
-            break;
+        if ( !pulse_armed )
+            {
+            pulse_armed = true;
+            pulse_active = true;
+            pulse_start_time = get_millisec();
 
-        case V_OFF:
-            stop_seat_pulse();
-            direct_off();
-            break;
+            // После частичного хода клапану нужен полный P_ON_TIME на
+            // возврат в конечное положение (#1685).
+            start_switch_time = pulse_start_time;
+            }
+        pulse_last_cmd_time = get_millisec();
+        if ( out_info ) out_info->pulse = true;
+        return;
+        }
 
-        case V_ON:
-            stop_seat_pulse();
-            direct_on();
-            break;
+    // Любая неимпульсная команда обязана снять импульс, чтобы состояние
+    // не оставалось в положении очистки (#1685).
+    stop_seat_pulse();
 
-        default:
-            stop_seat_pulse();
-            direct_on();
-            break;
+    if ( G_PAC_INFO()->is_emulator() )
+        {
+        valve::direct_set_state( new_state );
+        return;
+        }
+
+    if ( new_state == V_OFF )
+        {
+        direct_off();
+        }
+    else
+        {
+        direct_on();
         }
     }
 //-----------------------------------------------------------------------------
 void valve_iolink_shut_off_thinktop::stop_seat_pulse()
     {
     pulse_armed = false;
-    out_info->pulse = false;
+    if ( out_info ) out_info->pulse = false;
+
+    // После снятия импульса клапан возвращается в конечное положение, поэтому
+    // ему предоставляется обычный P_ON_TIME (#1685).
+    if ( pulse_active )
+        {
+        pulse_active = false;
+        start_switch_time = get_millisec();
+        }
     }
 //-----------------------------------------------------------------------------
 void valve_iolink_shut_off_thinktop::update_seat_pulse()
     {
-    // При ошибке модуля evaluate_io оставляет out_info пустым.
-    if ( !out_info || !out_info->pulse ) return;
+    // При ошибке модуля evaluate_io оставляет out_info пустым, но импульс
+    // всё равно должен быть снят по времени (#1685).
+    if ( !pulse_active ) return;
 
     // Снимаем импульс, когда он выдержан не меньше минимума и команды
     // промывки текущего окна его не обновляли; блокировка остаётся
@@ -2277,8 +2302,13 @@ void valve_iolink_shut_off_thinktop::update_seat_pulse()
     if ( get_delta_millisec( pulse_start_time ) >= PULSE_HOLD_MS &&
         get_delta_millisec( pulse_last_cmd_time ) >= PULSE_HOLD_MS )
         {
-        out_info->pulse = false;
+        if ( out_info ) out_info->pulse = false;
+        pulse_active = false;
         pulse_armed = false;
+
+        // После импульса клапан возвращается в конечное положение, поэтому
+        // таймер переключения запускаем заново (#1685).
+        start_switch_time = get_millisec();
         }
     }
 //-----------------------------------------------------------------------------
