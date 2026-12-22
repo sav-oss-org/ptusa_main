@@ -201,16 +201,16 @@ void cip_stats::loadFromFile( const char* filename )
     // read from a failed stream parses nothing useful.
     if ( 0 != fseek( statsFile, 0, SEEK_END ) )
         {
-        G_LOG->error( "cip_stats: stats file seek failed: %s.",
-            std::strerror( errno ) );
+        G_LOG->error(
+            "cip_stats: stats file seek failed: %s.", std::strerror( errno ) );
         fclose( statsFile );
         return;
         }
     const long size{ ftell( statsFile ) };
     if ( 0 > size )
         {
-        G_LOG->error( "cip_stats: stats file tell failed: %s.",
-            std::strerror( errno ) );
+        G_LOG->error(
+            "cip_stats: stats file tell failed: %s.", std::strerror( errno ) );
         fclose( statsFile );
         return;
         }
@@ -261,15 +261,15 @@ void cip_stats::saveToFile( const char* filename )
         }
     if ( text.size() != fwrite( text.data(), 1, text.size(), statsFile ) )
         {
-        G_LOG->error( "cip_stats: stats file write failed: %s.",
-            std::strerror( errno ) );
+        G_LOG->error(
+            "cip_stats: stats file write failed: %s.", std::strerror( errno ) );
         fclose( statsFile );
         return;
         }
     // OpenDataFile opens without O_TRUNC, so trim the tail a
     // longer previous serialization may have left behind.
-    if ( 0 != ::ftruncate( ::fileno( statsFile ),
-            static_cast<off_t>( text.size() ) ) )
+    if ( 0 != ::ftruncate(
+                  ::fileno( statsFile ), static_cast<off_t>( text.size() ) ) )
         {
         G_LOG->error( "cip_stats: stats file truncate failed: %s.",
             std::strerror( errno ) );

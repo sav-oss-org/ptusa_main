@@ -210,7 +210,7 @@ TEST( RecipePathValidation, SaveReportsOpenFailure )
 
 TEST( RecipePathValidation, RejectsNonRegularLeaves )
     {
-    RunDirGuard guard { "mcaRec_nonregular" };
+    RunDirGuard guard{ "mcaRec_nonregular" };
 
     // An existing directory leaf is refused by the path
     // validation before any open, on every platform, so

@@ -18,8 +18,8 @@
 /// link leaf or an existing non-regular leaf (directory, FIFO,
 /// device). The what argument only labels the rejection log.
 /// Returns false and clears path on every rejection.
-bool MakeSafeDataPath( const char* fileName, std::string& path,
-    const char* what );
+bool MakeSafeDataPath(
+    const char* fileName, std::string& path, const char* what );
 
 #ifdef PAC_PLCNEXT
 /// Opens the validated data file without following a leaf
@@ -31,8 +31,8 @@ bool MakeSafeDataPath( const char* fileName, std::string& path,
 /// O_NOFOLLOW, so readable but non-writable data files stay
 /// loadable. failed_errno, when not null, receives the errno
 /// of a failed open or fdopen.
-FILE* OpenDataFile( const std::string& path, bool create,
-    int* failed_errno = nullptr );
+FILE* OpenDataFile(
+    const std::string& path, bool create, int* failed_errno = nullptr );
 #endif // PAC_PLCNEXT
 
 /// True when the name base is a reserved Windows device name
