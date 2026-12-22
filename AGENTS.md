@@ -134,7 +134,7 @@ from `CMakePresets.json`.
 
 - `No such file or directory` inside `deps/`: run
   `git submodule update --init --recursive`.
-- CMake configuration fails: check that CMake is 3.13 or newer.
+- CMake configuration fails: check that CMake is 3.31 or newer.
 - Linking errors: delete the build directory and rebuild.
 - Network-related test failures and demo network timeouts are
   expected offline behavior.
@@ -154,7 +154,7 @@ from `CMakePresets.json`.
   value-initialize pointers with braces, keep `auto x = expr;`
   when the value is the result of an expression, and apply the
   rule to touched code without reformatting untouched lines.
-- CMake: keep the 3.13 minimum version, modern practices and
+- CMake: keep the 3.31 minimum version, modern practices and
   cross-platform compatibility; document custom functions and
   macros.
 - Lua: keep Lua 5.1 compatibility; document complex automation
