@@ -36,15 +36,17 @@ TEST_F( OPCUA_server_test, credentials )
     // different security policies, so check the policy types instead of
     // their count.
     auto has_token_type = []( const UA_ServerConfig* config,
-        UA_UserTokenType type ) -> bool
-        {
-        for ( auto i = 0u; i < config->accessControl.userTokenPoliciesSize; ++i )
+                              UA_UserTokenType type ) -> bool
+    {
+        for ( auto i = 0u; i < config->accessControl.userTokenPoliciesSize;
+            ++i )
             {
-            if ( config->accessControl.userTokenPolicies[ i ].tokenType == type )
+            if ( config->accessControl.userTokenPolicies[ i ].tokenType ==
+                 type )
                 return true;
             }
         return false;
-        };
+    };
 
     G_OPCUA_SERVER.set_credentials( "tester", "secret" );
 
@@ -68,15 +70,14 @@ TEST_F( OPCUA_server_test, credentials )
     // Check the login on the access control plugin level: a valid
     // username/password activates the session, an incorrect password and
     // the anonymous token are rejected.
-    auto activate = [ config ]( const UA_ExtensionObject& token_object )
-        -> UA_StatusCode
-        {
-        void* session_context {};
-        UA_NodeId session_id {};
+    auto activate =
+        [ config ]( const UA_ExtensionObject& token_object ) -> UA_StatusCode
+    {
+        void* session_context{};
+        UA_NodeId session_id{};
         auto status = config->accessControl.activateSession(
-            G_OPCUA_SERVER.get_server(), &config->accessControl,
-            nullptr, nullptr, &session_id, &token_object,
-            &session_context );
+            G_OPCUA_SERVER.get_server(), &config->accessControl, nullptr,
+            nullptr, &session_id, &token_object, &session_context );
 
         if ( status == UA_STATUSCODE_GOOD )
             {
@@ -84,46 +85,46 @@ TEST_F( OPCUA_server_test, credentials )
                 &config->accessControl, &session_id, session_context );
             }
         return status;
-        };
+    };
 
     // The identity tokens live on the stack next to their extension
     // objects, so no memory is allocated and nothing has to be freed.
     struct user_identity
         {
-        UA_UserNameIdentityToken token {};
-        UA_ExtensionObject object {};
+            UA_UserNameIdentityToken token{};
+            UA_ExtensionObject object{};
 
-        user_identity( const char* name, const char* pass )
-            {
-            token.userName = UA_STRING( const_cast< char* >( name ) );
-            token.password = UA_BYTESTRING( const_cast< char* >( pass ) );
-            UA_ExtensionObject_setValueNoDelete( &object, &token,
-                &UA_TYPES[ UA_TYPES_USERNAMEIDENTITYTOKEN ] );
-            }
+            user_identity( const char* name, const char* pass )
+                {
+                token.userName = UA_STRING( const_cast< char* >( name ) );
+                token.password = UA_BYTESTRING( const_cast< char* >( pass ) );
+                UA_ExtensionObject_setValueNoDelete( &object, &token,
+                    &UA_TYPES[ UA_TYPES_USERNAMEIDENTITYTOKEN ] );
+                }
         };
 
     struct anonymous_identity
         {
-        UA_AnonymousIdentityToken token {};
-        UA_ExtensionObject object {};
+            UA_AnonymousIdentityToken token{};
+            UA_ExtensionObject object{};
 
-        anonymous_identity()
-            {
-            UA_ExtensionObject_setValueNoDelete( &object, &token,
-                &UA_TYPES[ UA_TYPES_ANONYMOUSIDENTITYTOKEN ] );
-            }
+            anonymous_identity()
+                {
+                UA_ExtensionObject_setValueNoDelete( &object, &token,
+                    &UA_TYPES[ UA_TYPES_ANONYMOUSIDENTITYTOKEN ] );
+                }
         };
 
     const user_identity login{ "tester", "secret" };
     EXPECT_EQ( UA_STATUSCODE_GOOD, activate( login.object ) );
 
     const user_identity wrong_password{ "tester", "wrong" };
-    EXPECT_EQ( UA_STATUSCODE_BADUSERACCESSDENIED,
-        activate( wrong_password.object ) );
+    EXPECT_EQ(
+        UA_STATUSCODE_BADUSERACCESSDENIED, activate( wrong_password.object ) );
 
-    const anonymous_identity anonymous {};
-    EXPECT_EQ( UA_STATUSCODE_BADIDENTITYTOKENINVALID,
-        activate( anonymous.object ) );
+    const anonymous_identity anonymous{};
+    EXPECT_EQ(
+        UA_STATUSCODE_BADIDENTITYTOKENINVALID, activate( anonymous.object ) );
 
     // Changing the credentials of a running server only stores them: the
     // running instance keeps the previous login list until a restart.

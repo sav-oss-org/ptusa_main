@@ -462,8 +462,8 @@ Usage:
     std::array<const char*, 5> argv_cred{ "ptusa_main.exe", "main.plua",
         "--opc=rw", "--opc_user=tester", "--opc_pass=secret" };
     testing::internal::CaptureStdout();
-    res = G_PROJECT_MANAGER->proc_main_params( argv_cred.size(),
-        argv_cred.data() );
+    res = G_PROJECT_MANAGER->proc_main_params(
+        argv_cred.size(), argv_cred.data() );
     output = testing::internal::GetCapturedStdout();
     ASSERT_EQ( 0, res );
 
@@ -472,9 +472,9 @@ Usage:
     debug += tmp.str() + OPC_AUTH;
     debug += tmp.str() +
 #ifdef WIN_OS
-        BUS_COUPLERS_DISABLED;
+             BUS_COUPLERS_DISABLED;
 #else
-        BUS_COUPLERS_ENABLED;
+             BUS_COUPLERS_ENABLED;
 #endif // WIN_OS
     EXPECT_EQ( output, debug );
 
@@ -485,17 +485,17 @@ Usage:
     // подключения.
     std::array<const char*, 2> argv_plain{ "ptusa_main.exe", "main.plua" };
     testing::internal::CaptureStdout();
-    res = G_PROJECT_MANAGER->proc_main_params( argv_plain.size(),
-        argv_plain.data() );
+    res = G_PROJECT_MANAGER->proc_main_params(
+        argv_plain.size(), argv_plain.data() );
     output = testing::internal::GetCapturedStdout();
     ASSERT_EQ( 0, res );
 
     debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
     debug += tmp.str() +
 #ifdef WIN_OS
-        BUS_COUPLERS_DISABLED;
+             BUS_COUPLERS_DISABLED;
 #else
-        BUS_COUPLERS_ENABLED;
+             BUS_COUPLERS_ENABLED;
 #endif // WIN_OS
     EXPECT_EQ( output, debug );
 
@@ -506,8 +506,8 @@ Usage:
     std::array<const char*, 3> argv_mismatch{ "ptusa_main.exe", "main.plua",
         "--opc_user=tester" };
     testing::internal::CaptureStdout();
-    res = G_PROJECT_MANAGER->proc_main_params( argv_mismatch.size(),
-        argv_mismatch.data() );
+    res = G_PROJECT_MANAGER->proc_main_params(
+        argv_mismatch.size(), argv_mismatch.data() );
     output = testing::internal::GetCapturedStdout();
     ASSERT_EQ( 1, res );
 
@@ -518,11 +518,11 @@ Usage:
     EXPECT_EQ( "", G_OPCUA_SERVER.get_user() );
 
     // Задаем только пароль без имени пользователя - ошибка.
-    std::array<const char*, 3> argv_pass_only{ "ptusa_main.exe",
-        "main.plua", "--opc_pass=secret" };
+    std::array<const char*, 3> argv_pass_only{ "ptusa_main.exe", "main.plua",
+        "--opc_pass=secret" };
     testing::internal::CaptureStdout();
-    res = G_PROJECT_MANAGER->proc_main_params( argv_pass_only.size(),
-        argv_pass_only.data() );
+    res = G_PROJECT_MANAGER->proc_main_params(
+        argv_pass_only.size(), argv_pass_only.data() );
     output = testing::internal::GetCapturedStdout();
     ASSERT_EQ( 1, res );
 
@@ -533,11 +533,11 @@ Usage:
     EXPECT_EQ( "", G_OPCUA_SERVER.get_user() );
 
     // Имя пользователя задано, но оно пустое - ошибка.
-    std::array<const char*, 4> argv_empty_user{ "ptusa_main.exe",
-        "main.plua", "--opc_user=", "--opc_pass=secret" };
+    std::array<const char*, 4> argv_empty_user{ "ptusa_main.exe", "main.plua",
+        "--opc_user=", "--opc_pass=secret" };
     testing::internal::CaptureStdout();
-    res = G_PROJECT_MANAGER->proc_main_params( argv_empty_user.size(),
-        argv_empty_user.data() );
+    res = G_PROJECT_MANAGER->proc_main_params(
+        argv_empty_user.size(), argv_empty_user.data() );
     output = testing::internal::GetCapturedStdout();
     ASSERT_EQ( 1, res );
 
@@ -596,8 +596,8 @@ Usage:
     std::array<const char*, 5> argv_pass_both{ "ptusa_main.exe", "main.plua",
         "--opc_user=tester", "--opc_pass=secret", "--opc_pass_file=f.txt" };
     testing::internal::CaptureStdout();
-    res = G_PROJECT_MANAGER->proc_main_params( argv_pass_both.size(),
-        argv_pass_both.data() );
+    res = G_PROJECT_MANAGER->proc_main_params(
+        argv_pass_both.size(), argv_pass_both.data() );
     output = testing::internal::GetCapturedStdout();
     ASSERT_EQ( 1, res );
 
@@ -606,11 +606,11 @@ Usage:
     EXPECT_EQ( output, debug );
 
     // --opc_pass_file без --opc_user - ошибка.
-    std::array<const char*, 3> argv_file_no_user{ "ptusa_main.exe",
-        "main.plua", "--opc_pass_file=secret.txt" };
+    std::array<const char*, 3> argv_file_no_user{ "ptusa_main.exe", "main.plua",
+        "--opc_pass_file=secret.txt" };
     testing::internal::CaptureStdout();
-    res = G_PROJECT_MANAGER->proc_main_params( argv_file_no_user.size(),
-        argv_file_no_user.data() );
+    res = G_PROJECT_MANAGER->proc_main_params(
+        argv_file_no_user.size(), argv_file_no_user.data() );
     output = testing::internal::GetCapturedStdout();
     ASSERT_EQ( 1, res );
 
@@ -624,59 +624,59 @@ Usage:
     const std::string pass_file_empty = "opc_pass_file_empty.txt";
     const std::string pass_file_crlf = "opc_pass_file_crlf.txt";
     const std::string pass_file_missing = "opc_pass_file_missing.txt";
-    {
-    std::ofstream file( pass_file );
-    file << "secret" << std::endl;
-    }
-    {
-    std::ofstream file( pass_file_empty );
-    }
-    {
-    std::ofstream file( pass_file_crlf, std::ios::binary );
-    file << "secret" << char( 13 ) << char( 10 );
-    }
+        {
+        std::ofstream file( pass_file );
+        file << "secret" << std::endl;
+        }
+        {
+        std::ofstream file( pass_file_empty );
+        }
+        {
+        std::ofstream file( pass_file_crlf, std::ios::binary );
+        file << "secret" << char( 13 ) << char( 10 );
+        }
     std::remove( pass_file_missing.c_str() );
 
     const std::string user_arg = "--opc_user=tester";
 
     // Файл с паролем отсутствует - ошибка, сервер не запускается.
     const std::string missing_arg = "--opc_pass_file=" + pass_file_missing;
-    std::array<const char*, 4> argv_missing_file{ "ptusa_main.exe",
-        "main.plua", user_arg.c_str(), missing_arg.c_str() };
+    std::array<const char*, 4> argv_missing_file{ "ptusa_main.exe", "main.plua",
+        user_arg.c_str(), missing_arg.c_str() };
     testing::internal::CaptureStdout();
-    res = G_PROJECT_MANAGER->proc_main_params( argv_missing_file.size(),
-        argv_missing_file.data() );
+    res = G_PROJECT_MANAGER->proc_main_params(
+        argv_missing_file.size(), argv_missing_file.data() );
     output = testing::internal::GetCapturedStdout();
     ASSERT_EQ( 1, res );
 
     debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
-    debug += tmp.str() + OPC_ERR_PASS_FILE_A + pass_file_missing
-        + OPC_ERR_PASS_FILE_NOT_READABLE;
+    debug += tmp.str() + OPC_ERR_PASS_FILE_A + pass_file_missing +
+             OPC_ERR_PASS_FILE_NOT_READABLE;
     EXPECT_EQ( output, debug );
 
     // Пустой файл с паролем - ошибка.
     const std::string empty_arg = "--opc_pass_file=" + pass_file_empty;
-    std::array<const char*, 4> argv_empty_file{ "ptusa_main.exe",
-        "main.plua", user_arg.c_str(), empty_arg.c_str() };
+    std::array<const char*, 4> argv_empty_file{ "ptusa_main.exe", "main.plua",
+        user_arg.c_str(), empty_arg.c_str() };
     testing::internal::CaptureStdout();
-    res = G_PROJECT_MANAGER->proc_main_params( argv_empty_file.size(),
-        argv_empty_file.data() );
+    res = G_PROJECT_MANAGER->proc_main_params(
+        argv_empty_file.size(), argv_empty_file.data() );
     output = testing::internal::GetCapturedStdout();
     ASSERT_EQ( 1, res );
 
     debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
-    debug += tmp.str() + OPC_ERR_PASS_FILE_A + pass_file_empty
-        + OPC_ERR_PASS_FILE_EMPTY;
+    debug += tmp.str() + OPC_ERR_PASS_FILE_A + pass_file_empty +
+             OPC_ERR_PASS_FILE_EMPTY;
     EXPECT_EQ( output, debug );
     std::remove( pass_file_empty.c_str() );
 
     // Пароль читается из первой строки файла.
     const std::string pass_arg = "--opc_pass_file=" + pass_file;
-    std::array<const char*, 4> argv_pass_file{ "ptusa_main.exe",
-        "main.plua", user_arg.c_str(), pass_arg.c_str() };
+    std::array<const char*, 4> argv_pass_file{ "ptusa_main.exe", "main.plua",
+        user_arg.c_str(), pass_arg.c_str() };
     testing::internal::CaptureStdout();
-    res = G_PROJECT_MANAGER->proc_main_params( argv_pass_file.size(),
-        argv_pass_file.data() );
+    res = G_PROJECT_MANAGER->proc_main_params(
+        argv_pass_file.size(), argv_pass_file.data() );
     output = testing::internal::GetCapturedStdout();
     ASSERT_EQ( 0, res );
 
@@ -684,9 +684,9 @@ Usage:
     debug += tmp.str() + OPC_AUTH;
     debug += tmp.str() +
 #ifdef WIN_OS
-        BUS_COUPLERS_DISABLED;
+             BUS_COUPLERS_DISABLED;
 #else
-        BUS_COUPLERS_ENABLED;
+             BUS_COUPLERS_ENABLED;
 #endif // WIN_OS
     EXPECT_EQ( output, debug );
 
@@ -696,11 +696,11 @@ Usage:
 
     // Перевод строки Windows не входит в пароль.
     const std::string crlf_arg = "--opc_pass_file=" + pass_file_crlf;
-    std::array<const char*, 4> argv_crlf_file{ "ptusa_main.exe",
-        "main.plua", user_arg.c_str(), crlf_arg.c_str() };
+    std::array<const char*, 4> argv_crlf_file{ "ptusa_main.exe", "main.plua",
+        user_arg.c_str(), crlf_arg.c_str() };
     testing::internal::CaptureStdout();
-    res = G_PROJECT_MANAGER->proc_main_params( argv_crlf_file.size(),
-        argv_crlf_file.data() );
+    res = G_PROJECT_MANAGER->proc_main_params(
+        argv_crlf_file.size(), argv_crlf_file.data() );
     output = testing::internal::GetCapturedStdout();
     ASSERT_EQ( 0, res );
 
@@ -708,20 +708,20 @@ Usage:
     EXPECT_EQ( "secret", G_OPCUA_SERVER.get_password() );
     std::remove( pass_file_crlf.c_str() );
 
-    // Пустой файл после успешного разбора
-    // не переиспользует ранее заданный пароль.
-    {
-    std::ofstream file( pass_file_empty );
-    }
+        // Пустой файл после успешного разбора
+        // не переиспользует ранее заданный пароль.
+        {
+        std::ofstream file( pass_file_empty );
+        }
     testing::internal::CaptureStdout();
-    res = G_PROJECT_MANAGER->proc_main_params( argv_empty_file.size(),
-        argv_empty_file.data() );
+    res = G_PROJECT_MANAGER->proc_main_params(
+        argv_empty_file.size(), argv_empty_file.data() );
     output = testing::internal::GetCapturedStdout();
     ASSERT_EQ( 1, res );
 
     debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
-    debug += tmp.str() + OPC_ERR_PASS_FILE_A + pass_file_empty
-        + OPC_ERR_PASS_FILE_EMPTY;
+    debug += tmp.str() + OPC_ERR_PASS_FILE_A + pass_file_empty +
+             OPC_ERR_PASS_FILE_EMPTY;
     EXPECT_EQ( output, debug );
 
     EXPECT_EQ( "tester", G_OPCUA_SERVER.get_user() );

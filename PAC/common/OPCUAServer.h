@@ -25,8 +25,8 @@ class OPCUA_server
         ///
         /// @param user - user name required from clients.
         /// @param user_password - password required from clients.
-        void set_credentials( const std::string& user,
-            const std::string& user_password );
+        void set_credentials(
+            const std::string& user, const std::string& user_password );
 
         /// @brief User name required from OPC UA clients.
         const std::string& get_user() const;
