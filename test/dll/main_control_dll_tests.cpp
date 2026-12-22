@@ -23,7 +23,7 @@ extern int lua_init( lua_State* L );
 
 TEST( dll, luaopen_ptusa_main )
     {
-    auto L = lua_open();
+    auto L = luaL_newstate();
     auto res = luaopen_ptusa_main( L );
     EXPECT_EQ( 1, res );
 
@@ -42,7 +42,7 @@ TEST( dll, get_lua_error_count )
     {
     lua_manager::reset_lua_error_count();
 
-    auto L = lua_open();
+    auto L = luaL_newstate();
     luaL_openlibs( L );
     G_LUA_MANAGER->set_Lua( L );
 
@@ -86,7 +86,7 @@ TEST( dll, get_lua_error_count )
 TEST( dll, get_last_lua_error )
     {
     lua_manager::reset_lua_error_count();
-    auto L = lua_open();
+    auto L = luaL_newstate();
     EXPECT_EQ( 1, get_last_lua_error( L ) );
     EXPECT_EQ( LUA_TSTRING, lua_type( L, -1 ) );
     EXPECT_STREQ( "", lua_tostring( L, -1 ) );
@@ -115,7 +115,7 @@ TEST( dll, switch_off_verbose )
 
 TEST( dll, lua_init )
     {
-    auto L = lua_open();
+    auto L = luaL_newstate();
 
     auto res = lua_init( L );
     luaL_openlibs( L );

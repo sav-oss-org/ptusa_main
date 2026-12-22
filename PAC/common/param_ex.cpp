@@ -342,7 +342,7 @@ int params_manager::restore_params_from_server_backup( char* backup_str )
             "for index, value in pairs( par_info.values ) do\n"
             "    cmd = 'sys.'..par_info.object..':set_param('..par_info.par_id..','..\n"
             "        ( index - 1 )..','..value..')'\n"
-            "    assert( loadstring( cmd ) )()\n"
+            "    assert( load( cmd ) )()\n"
             "    end\n"
             "end\n";
 

@@ -59,15 +59,13 @@ set(BUILD_SHARED_LIBS ON)
 
 add_subdirectory(deps/lua EXCLUDE_FROM_ALL)
 
-# Use the standard Windows Lua 5.1 DLL name (lua51.dll) so that ptusa_main.dll
-# is compatible with external Lua 5.1 runtimes (e.g., EPLANner) that use
-# lua51.dll instead of lua.dll.
+# Use the standard Windows Lua 5.5 DLL name (lua55.dll).
 if(WIN32)
-    set_target_properties(liblua PROPERTIES OUTPUT_NAME lua51)
+    set_target_properties(liblua PROPERTIES OUTPUT_NAME lua55)
 endif()
 
 set(LUA_LIBRARIES liblua)
-set(LUA_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/deps/lua/lua/src;${CMAKE_BINARY_DIR}/deps/lua/lua)
+set(LUA_INCLUDE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/deps/lua/lua)
 
 add_subdirectory(deps/toluapp EXCLUDE_FROM_ALL)
 
@@ -264,10 +262,20 @@ elseif(WIN32)
                PAC_control_projects/main_control_prg/version.rc)
     endif()
 
-    regenerate_tolua_file(
-        "${CMAKE_CURRENT_SOURCE_DIR}/PAC/common/PAC_dev_lua.cpp"
-        PAC_dev
-        "${CMAKE_CURRENT_SOURCE_DIR}/PAC/common/toloa++/pkg/PAC_dev.hh")
+    # The `toluapp` generator (its Lua scripts are embedded into the
+    # executable) runs on modern Lua since the fork release 1.0.95
+    # (sav-oss-org/toluapp#2), so PAC_dev_lua.cpp can be regenerated on
+    # demand.  The option defaults to OFF: like on Linux the generated
+    # file is kept in VCS, and regeneration is not reproducible because
+    # the entry order depends on the `pairs` iteration order.
+    option(TOLUA_REGENERATE
+        "Regenerate PAC_dev_lua.cpp from PAC_dev.hh during the build" OFF)
+    if(TOLUA_REGENERATE)
+        regenerate_tolua_file(
+            "${CMAKE_CURRENT_SOURCE_DIR}/PAC/common/PAC_dev_lua.cpp"
+            PAC_dev
+            "${CMAKE_CURRENT_SOURCE_DIR}/PAC/common/toloa++/pkg/PAC_dev.hh")
+    endif()
 endif()
 
 if(NOT ARP_DEVICE)
@@ -276,7 +284,7 @@ endif()
 
 # В кросс-сборке драйвер ODBC не собирается (нет sql.h), цель может отсутствовать.
 if(TARGET luasql_odbc)
-    add_dependencies(lua lfs luasystem term_core luassert_copy luasql_odbc)
+add_dependencies(lua lfs luasystem term_core luassert_copy luasql_odbc)
 else()
     add_dependencies(lua lfs luasystem term_core luassert_copy)
 endif()
@@ -361,10 +369,10 @@ endif ()
 
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/PAC/IoT>
 
+		$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/deps/toluapp>
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/deps/toluapp/toluapp/include>
 
-        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/deps/lua/lua/src>
-        $<BUILD_INTERFACE:${CMAKE_BINARY_DIR}/deps/lua/lua>
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/deps/lua/lua>
 
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/deps/zlib/zlib>
         $<BUILD_INTERFACE:${CMAKE_BINARY_DIR}/deps/zlib/zlib>
