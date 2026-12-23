@@ -7832,8 +7832,10 @@ TEST( node_dev, basic_functionality )
     const int BUFF_SIZE = 200;
     std::array<char, BUFF_SIZE> buff{};
     node->save_device( buff.data() );
+    // Отсутствие связи с узлом не должно генерировать ошибку устройства
+    // (оно сообщается аварией узла ввода-вывода), состояние - 0.
     EXPECT_STREQ(
-        buff.data(), "A100={ST=-1, WEB=0, STARTUP=0, IP='127.0.0.10'},\n" );
+        buff.data(), "A100={ST=0, WEB=0, STARTUP=0, IP='127.0.0.10'},\n" );
 
     // Очистка после теста.
     G_DEVICE_MANAGER()->clear_io_devices();
