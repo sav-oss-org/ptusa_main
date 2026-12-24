@@ -429,6 +429,9 @@ TEST( cipline_tech_object, waterTankIsEmpty )
     cip1.dont_use_water_tank = 1;
     EXPECT_EQ( true, cip1.waterTankIsEmpty() );
     cip1.dont_use_water_tank = 0;
+    cip1.rt_par_float[ P_DONT_USE_WATER_TANK ] = 1;
+    EXPECT_EQ( true, cip1.waterTankIsEmpty() );
+    cip1.rt_par_float[ P_DONT_USE_WATER_TANK ] = 0;
 
     waterTankLowLevel.direct_set_state( 0 );
 
@@ -674,6 +677,49 @@ TEST( cipline_tech_object, _DoStep )
     cip1.curstep = 8;
     cip1._DoStep( 8 );
     EXPECT_EQ( 1, cip1.dev_upr_circulation->get_state() );
+
+    ClearCipDevices();
+    G_LUA_MANAGER->free_Lua();
+    }
+
+TEST( cipline_tech_object, final_rinsing_without_water_tank )
+    {
+    InitCipDevices();
+    cipline_tech_object cip1( "CIP1", 1, 1, "CIP1", 1, 1, 200, 200, 200, 200 );
+    lua_manager::get_instance()->set_Lua( lua_open() );
+
+    cip1.initline();
+    InitStationParams();
+
+    virtual_device water_tank_valve(
+        "TEST_V07", device::DT_DO, device::DST_DO_VIRT );
+    cip1.V07 = static_cast<i_DO_device*>( &water_tank_valve );
+
+    const int FINAL_RINSING_STEPS[] = { 83, 84, 85, 86, 91 };
+    for ( auto step : FINAL_RINSING_STEPS )
+        {
+        for ( int use_runtime_param = 0; use_runtime_param < 2;
+            ++use_runtime_param )
+            {
+            cip1.dont_use_water_tank = use_runtime_param ? 0 : 1;
+            cip1.rt_par_float[ P_DONT_USE_WATER_TANK ] =
+                use_runtime_param ? 1 : 0;
+            cip1.clean_water_rinsing_return = TANK_W;
+            EXPECT_TRUE( cip1.isWaterTankDisabled() );
+
+            cip1.V07->on();
+            EXPECT_EQ( ON, cip1.V07->get_state() );
+            cip1.curstep = step;
+            cip1._InitStep( step, 0 );
+            EXPECT_EQ( OFF, cip1.V07->get_state() );
+
+            cip1.V07->on();
+            EXPECT_EQ( ON, cip1.V07->get_state() );
+            cip1.curstep = step;
+            cip1._DoStep( step );
+            EXPECT_EQ( OFF, cip1.V07->get_state() );
+            }
+        }
 
     ClearCipDevices();
     G_LUA_MANAGER->free_Lua();

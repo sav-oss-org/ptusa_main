@@ -2595,15 +2595,18 @@ int cipline_tech_object::_InitStep( int step_to_init, int not_first_call )
     int tank_w_dest = TANK_W;
     int tank_w_src = TANK_W;
 
-    if ( 1 == dont_use_water_tank ||
-         ( rt_par_float[ P_DONT_USE_WATER_TANK ] == 1 ) )
+    int cleanrinsingto = clean_water_rinsing_return;
+
+    if ( isWaterTankDisabled() )
         {
         tank_w_dest = KANAL;
         tank_w_src = WATER;
         pr_media = WATER;
+        if ( cleanrinsingto == TANK_W )
+            {
+            cleanrinsingto = KANAL;
+            }
         }
-
-    int cleanrinsingto = clean_water_rinsing_return;
 
     switch ( step_to_init )
         {
@@ -3248,12 +3251,15 @@ int cipline_tech_object::_DoStep( int step_to_do )
     int tank_w_dest = TANK_W;
     int tank_w_src = TANK_W;
 
-    if ( 1 == dont_use_water_tank ||
-         ( rt_par_float[ P_DONT_USE_WATER_TANK ] == 1 ) )
+    if ( isWaterTankDisabled() )
         {
         tank_w_dest = KANAL;
         tank_w_src = WATER;
         pr_media = WATER;
+        if ( cleanrinsingto == TANK_W )
+            {
+            cleanrinsingto = KANAL;
+            }
         }
 
     switch ( step_to_do )
@@ -5634,6 +5640,14 @@ int cipline_tech_object::_ToObject( int from, int where )
 
     switch ( where )
         {
+        case KANAL:
+            V07->off();
+            V08->off();
+            V09->off();
+            V10->off();
+            V11->on();
+            V12->off();
+            break;
         case TANK_W:
             if ( LWH->is_active() )
                 {
@@ -5893,6 +5907,14 @@ int cipline_tech_object::_FromObject( int what, int where )
 
     switch ( where )
         {
+        case KANAL:
+            V07->off();
+            V08->off();
+            V09->off();
+            V10->off();
+            V11->on();
+            V12->off();
+            break;
         case TANK_W:
             if ( LWH->is_active() )
                 {
@@ -5955,6 +5977,14 @@ int cipline_tech_object::_OporCIP( int where )
     c = 0;
     switch ( where )
         {
+        case KANAL:
+            V07->off();
+            V08->off();
+            V09->off();
+            V10->off();
+            V11->on();
+            V12->off();
+            break;
         case TANK_W:
             if ( LWH->is_active() )
                 {
@@ -6304,6 +6334,12 @@ int cipline_tech_object::_OporCirc( int where )
     switch ( where )
         {
         case KANAL:
+            V07->off();
+            V08->off();
+            V09->off();
+            V10->off();
+            V11->on();
+            V12->off();
             break;
         case TANK_W:
             if ( LWH->is_active() )
@@ -8410,10 +8446,16 @@ int cipline_tech_object::blockAlarm = 0;
 
 saved_params<float, true>* cipline_tech_object::parpar = nullptr;
 
+bool cipline_tech_object::isWaterTankDisabled() const
+    {
+    return 1 == dont_use_water_tank ||
+           ( rt_par_float[ P_DONT_USE_WATER_TANK ] == 1 );
+    }
+
 bool cipline_tech_object::waterTankIsEmpty()
     {
     auto ret = !LWL->is_active();
-    if ( ret || dont_use_water_tank ) return true;
+    if ( ret || isWaterTankDisabled() ) return true;
     if ( auto lowLevelExtreme = parpar[ 0 ][ P_MIN_BULK_FOR_WATER ];
         lowLevelExtreme > 0 )
         {
