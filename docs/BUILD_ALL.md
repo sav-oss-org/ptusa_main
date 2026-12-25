@@ -20,6 +20,7 @@ configures, builds and installs the project for one pair.
 | --- | --- | --- |
 | Interpreter | `GNU bash` | `CMake`, script mode |
 | Preset execution | parallel | sequential |
+| Preset selection | terminal prompt | `SELECT` and the selection file |
 | Preset filter | none | `CFG_FILTER` |
 | Listing only | none | `LIST_ONLY=true` |
 
@@ -51,6 +52,46 @@ configures, builds and installs the project for one pair.
   field. A configure preset without a build preset is skipped with
   a note.
 
+## Selecting presets
+
+Both scripts keep the selection in the `.bi_all_presets` file at the
+repository root: configure preset names, one per line; lines starting
+with `#` and blank lines are ignored. The file is listed in
+`.gitignore` and never committed.
+
+`misc/bi_all.sh` run from a terminal prints the discovered presets
+and asks which ones to build:
+
++ a preset number from the list builds that preset; several numbers
+  are separated by spaces or commas;
++ `a` builds all presets;
++ `q` quits without building anything;
++ empty input (Enter) repeats the saved selection, or builds all
+  presets when no selection is saved.
+
+The confirmed selection is written to `.bi_all_presets`; the next run
+repeats it with Enter.
+
+Run outside a terminal (for example from another script),
+`misc/bi_all.sh` does not ask: the saved selection is used when the
+file exists and all presets are built otherwise; the selection file is
+not rewritten in this mode.
+
+`misc/bi_all.cmake` runs in `CMake` script mode, which cannot read
+terminal input, so it never prompts:
+
++ when `.bi_all_presets` exists, the saved selection is built; names
+  that no longer exist among the presets are skipped with a note;
++ `SELECT:string="name1,name2"` builds the listed configure presets
+  and writes them to `.bi_all_presets`; an unknown name ends the
+  script with an error;
++ `CFG_FILTER` narrows the chosen list with a regular expression;
++ the selection file can also be edited by hand.
+
+`LIST_ONLY=1 ./misc/bi_all.sh` and
+`cmake -D LIST_ONLY=true -P ./misc/bi_all.cmake` print the selection
+state and exit without building.
+
 ## Running `misc/bi_all.sh`
 
 Run the script from the repository root:
@@ -66,6 +107,10 @@ Requirements:
 + `cmake` in `PATH`;
 + `WSL` on a `Windows` machine for the `Linux` presets; without
   `WSL` only the presets of the native machine are built.
+
+The preset list is printed and the selection is asked before building
+([see above](#selecting-presets)); outside a terminal the rule
+described there applies.
 
 The output of every preset is prefixed with the preset number and
 label and colorized by the script `misc/colorize.sh`. At the end,
@@ -96,6 +141,10 @@ Example - build only the `Visual Studio` presets for `Windows`:
 ```bash
 cmake -D CFG_FILTER:string="^windows-VS" -P ./misc/bi_all.cmake
 ```
+
+The preset selection comes from the saved selection file or from the
+`SELECT` and `CFG_FILTER` options ([see
+above](#selecting-presets)); script mode cannot ask questions.
 
 The pairs run one after another: `execute_process()` has no
 parallel option (checked against `CMake 4.4`). At the end, the
