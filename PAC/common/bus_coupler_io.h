@@ -191,6 +191,18 @@ class io_device
         ///         0 - no output channels configured.
         int check_output_AO_node_PP_state( u_int index = 0 ) const;
 
+        /// @brief Check input DI channels network nodes state.
+        ///
+        /// Checks if all network nodes associated with the input channels
+        /// are connected. When a node is enabled but has no connection,
+        /// its discrete inputs are not updated and the last received values
+        /// are used, so feedback states read from them are not reliable.
+        /// Channels that are not bound to a node input buffer are ignored.
+        ///
+        /// @return 1 - all nodes are connected, -1 - at least one node has
+        ///         no connection, 0 - no input channels configured.
+        int check_input_DI_nodes_state() const;
+
 #ifdef PTUSA_TEST
     public:
 #else

@@ -100,6 +100,12 @@ int valve::save_device_ex( char* buff ) const
 int valve::get_state() const
     {
     if ( G_PAC_INFO()->is_emulator() ) return digital_io_device::get_state();
+    // When a network node of the device inputs is enabled but has no
+    // connection, its discrete inputs are not updated, so the feedback
+    // state read from them is not reliable. Report the state as if the
+    // feedback were disabled: the node communication error is reported
+    // separately (#1727).
+    const bool fb_unreachable = check_input_DI_nodes_state() < 0;
 
     switch ( get_valve_state() )
         {
@@ -111,7 +117,7 @@ int valve::get_state() const
 
             //Обратная связь отключена.
             if ( ( is_off_fb || is_on_fb ) &&
-                 get_par( P_FB, 0 ) == FB_IS_AND_OFF )
+                 ( fb_unreachable || get_par( P_FB, 0 ) == FB_IS_AND_OFF ) )
                 {
                 return VX_LOWER_SEAT_FB_OFF;
                 }
@@ -126,7 +132,7 @@ int valve::get_state() const
 
             //Обратная связь отключена.
             if ( ( is_off_fb || is_on_fb ) &&
-                 get_par( P_FB, 0 ) == FB_IS_AND_OFF )
+                 ( fb_unreachable || get_par( P_FB, 0 ) == FB_IS_AND_OFF ) )
                 {
                 return VX_UPPER_SEAT_FB_OFF;
                 }
@@ -136,8 +142,10 @@ int valve::get_state() const
         case V_ON:
             if ( is_off_fb || is_on_fb ) //Обратная связь есть.
                 {
-                if ( get_par( P_FB, 0 ) ==
-                     FB_IS_AND_OFF ) //Обратная связь отключена.
+                if ( fb_unreachable ||
+                     get_par( P_FB, 0 ) ==
+                         FB_IS_AND_OFF ) //Обратная связь отключена
+                                        //или недоступна.
                     {
                     if ( get_manual_mode() )
                         {
@@ -190,8 +198,10 @@ int valve::get_state() const
         case V_OFF:
             if ( is_off_fb || is_on_fb ) //Обратная связь есть.
                 {
-                if ( get_par( P_FB, 0 ) ==
-                     FB_IS_AND_OFF ) //Обратная связь отключена.
+                if ( fb_unreachable ||
+                     get_par( P_FB, 0 ) ==
+                         FB_IS_AND_OFF ) //Обратная связь отключена
+                                        //или недоступна.
                     {
                     if ( get_manual_mode() )
                         {
