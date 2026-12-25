@@ -90,6 +90,11 @@ void node_dev::set_io_node( io_manager::io_node* io_node )
     // is needed only for WEB forwarding rules.
     node = io_node;
 
+    // The controller is the node `A1` stored at the index `0`
+    // (see get_A1_ipv4()).
+    const auto CONTROLLER = std::as_const( *G_IO_MANAGER() ).get_node( 0 );
+    is_controller_node = node == CONTROLLER && strcmp( node->name, "A1" ) == 0;
+
     controller_ip = get_A1_ipv4();
     if ( controller_ip.empty() )
         {
@@ -152,9 +157,27 @@ void node_dev::evaluate_io()
     // Обновление состояния узла.
     if ( node )
         {
-        // Обновление состояния на основе состояния узла.
-        device::direct_set_state(
-            static_cast<int>( node->get_display_state() ) );
+        auto display_state = node->get_display_state();
+
+        if ( display_state == io_manager::io_node::DISPLAY_STATES::DST_ERROR )
+            {
+            if ( is_controller_node )
+                {
+                // Связь с узлом контроллера локальна: контроллер выполняет
+                // этот драйвер, поэтому она не может быть потеряна.
+                display_state = io_manager::io_node::DISPLAY_STATES::DST_OK;
+                }
+            else
+                {
+                // Отсутствие связи с узлом уже сообщается аварией узла
+                // ввода-вывода, поэтому устройство не должно генерировать
+                // собственную ошибку (состояние меньше нуля).
+                display_state =
+                    io_manager::io_node::DISPLAY_STATES::DST_NO_CONNECT;
+                }
+            }
+
+        device::direct_set_state( static_cast<int>( display_state ) );
         }
     else
         {
