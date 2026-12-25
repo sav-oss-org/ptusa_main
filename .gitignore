@@ -25,3 +25,6 @@ tools/local-settings.cmake
 # .gitattributes должен лежать в репозитории (концы строк для *.sh)
 !.gitattributes
 
+# сохранённый выбор пресетов для misc/bi_all.sh и misc/bi_all.cmake
+/.bi_all_presets
+

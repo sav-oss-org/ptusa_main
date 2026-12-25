@@ -14,6 +14,14 @@ set -u
 # Windows host Linux presets are discovered and run through WSL, which
 # replaces the old hardcoded "wsl" prefix. Keep running the script from
 # the repository root.
+#
+# After discovery the script asks which presets to build when its input
+# is a terminal: type preset numbers, "a" for all, "q" to quit, or Enter
+# to repeat the selection saved in .bi_all_presets. The saved selection
+# file is shared with misc/bi_all.cmake and is ignored by Git. When the
+# input is not a terminal the saved selection is used when it exists and
+# all presets are built otherwise, and the file is not rewritten.
+# LIST_ONLY=1 prints the selection state and exits without building.
 
 SECONDS=0
 
@@ -165,11 +173,172 @@ if [[ "${#configs[@]}" -eq 0 ]]; then
     exit 1
 fi
 
+# Saved selection: configure preset names, one per line, "#" comments
+# allowed. The file is shared with misc/bi_all.cmake; Git ignores it.
+saved_file=".bi_all_presets"
+
+saved_names=()
+if [[ -f "$saved_file" ]]; then
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        line="${line%%#*}"
+        line="${line//[[:space:]]/}"
+        [[ -n "$line" ]] && saved_names+=("$line")
+    done < "$saved_file"
+fi
+
+# Resolve the saved names against the discovered presets and report the
+# names that no longer exist.
+saved_idx=()
+saved_missing=()
+declare -A saved_seen
+if [[ ${#saved_names[@]} -gt 0 ]]; then
+    for name in "${saved_names[@]}"; do
+        found=0
+        for i in "${!configs[@]}"; do
+            if [[ "${configs[$i]%% *}" == "$name" ]]; then
+                found=1
+                break
+            fi
+        done
+        if [[ "$found" == 1 ]]; then
+            if [[ -z "${saved_seen[$i]+x}" ]]; then
+                saved_seen[$i]=1
+                saved_idx+=("$i")
+            fi
+        else
+            saved_missing+=("$name")
+        fi
+    done
+    if [[ ${#saved_missing[@]} -gt 0 ]]; then
+        echo "note: saved presets no longer discovered, skipped:" \
+            "${saved_missing[*]}" >&2
+    fi
+fi
+
+all_idx=()
+for i in "${!configs[@]}"; do
+    all_idx+=("$i")
+done
+
+# LIST_ONLY=1 prints the selection state and exits without prompting or
+# building, mirroring the LIST_ONLY option of bi_all.cmake.
+if [[ "${LIST_ONLY:-0}" == "1" ]]; then
+    echo "LIST_ONLY=1 is set, nothing was built."
+    if [[ ${#saved_idx[@]} -gt 0 ]]; then
+        echo "The saved selection in $saved_file would run" \
+            "${#saved_idx[@]} of ${#configs[@]} presets."
+    else
+        echo "No saved selection; all ${#configs[@]} presets would run."
+    fi
+    exit 0
+fi
+
+selected_idx=()
+if [[ -t 0 ]]; then
+    if [[ ${#saved_idx[@]} -gt 0 ]]; then
+        saved_desc=""
+        for i in "${saved_idx[@]}"; do
+            config="${configs[$i]}"
+            label="${config#* *}"
+            label="${label#* }"
+            [[ -n "$saved_desc" ]] && saved_desc+=", "
+            saved_desc+="$((i+1)) $label"
+        done
+        prompt="preset numbers separated by spaces or commas, a = all,"
+        prompt+=" q = quit, Enter = saved selection ($saved_desc)"
+    else
+        prompt="preset numbers separated by spaces or commas, a = all,"
+        prompt+=" q = quit, Enter = all"
+    fi
+    declare -A chosen_seen
+    while true; do
+        if ! read -r -p "$prompt: " answer; then
+            echo >&2
+            echo "error: input closed, nothing was built." >&2
+            exit 1
+        fi
+        case "$answer" in
+            q | Q)
+                echo "Quit, nothing was built."
+                exit 0
+                ;;
+            a | A)
+                selected_idx=("${all_idx[@]}")
+                break
+                ;;
+            "")
+                if [[ ${#saved_idx[@]} -gt 0 ]]; then
+                    selected_idx=("${saved_idx[@]}")
+                else
+                    selected_idx=("${all_idx[@]}")
+                fi
+                break
+                ;;
+            *)
+                read -ra tokens <<< "${answer//,/ }"
+                candidates=()
+                valid=1
+                for token in "${tokens[@]}"; do
+                    if [[ "$token" =~ ^[0-9]+$ ]] &&
+                        (( token >= 1 && token <= ${#configs[@]} )); then
+                        candidates+=("$((token-1))")
+                    else
+                        valid=0
+                        echo "note: '$token' is not a preset number from" \
+                            "1 to ${#configs[@]}." >&2
+                        break
+                    fi
+                done
+                if [[ "$valid" == 1 ]]; then
+                    if [[ ${#candidates[@]} -eq 0 ]]; then
+                        echo "note: no preset number given." >&2
+                    else
+                        selected_idx=()
+                        for candidate in "${candidates[@]}"; do
+                            if [[ -z "${chosen_seen[$candidate]+x}" ]]; then
+                                chosen_seen[$candidate]=1
+                                selected_idx+=("$candidate")
+                            fi
+                        done
+                        break
+                    fi
+                fi
+                ;;
+        esac
+    done
+else
+    if [[ ${#saved_idx[@]} -gt 0 ]]; then
+        selected_idx=("${saved_idx[@]}")
+        echo "note: input is not a terminal, using the saved selection" \
+            "from $saved_file."
+    else
+        selected_idx=("${all_idx[@]}")
+        echo "note: input is not a terminal, building all presets."
+    fi
+fi
+
+if [[ ${#selected_idx[@]} -eq 0 ]]; then
+    echo "error: no preset selected, nothing was built." >&2
+    exit 1
+fi
+
+# Only an interactive choice is persisted, so scripted runs without a
+# saved selection keep building everything.
+if [[ -t 0 ]]; then
+    {
+        echo "# bi_all selection, saved $(date '+%Y-%m-%d %H:%M')"
+        for i in "${selected_idx[@]}"; do
+            echo "${configs[$i]%% *}"
+        done
+    } > "$saved_file"
+    echo "Selection saved to $saved_file."
+fi
+
 tmp_dir="/tmp/bi_all_times_$$"
 mkdir -p "$tmp_dir"
 
 pids=()
-for i in "${!configs[@]}"; do
+for i in "${selected_idx[@]}"; do
     config="${configs[$i]}"
     read -r CFG_NAME BUILD_NAME SHORT_NAME <<< "$config"
     PREFIX="${prefixes[$i]}"
@@ -193,7 +362,7 @@ done
 
 echo -e '\033[1;36m'
 echo "Build times by configuration:"
-for i in "${!configs[@]}"; do
+for i in "${selected_idx[@]}"; do
     config="${configs[$i]}"
     read -r CFG_NAME BUILD_NAME SHORT_NAME <<< "$config"
     if [[ -f "$tmp_dir/build_time_$i.txt" ]]; then

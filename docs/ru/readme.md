@@ -276,3 +276,6 @@ bin/install/linux-default/Release/ptusa_main \
 + [Руководство по участию](../CONTRIBUTING.md) - Как внести вклад в проект
 + [Порядок выпуска релизов](../RELEASE_PROCESS_RU.md) -
   Как CI собирает релизы
++ [Сборка всех пресетов](../BUILD_ALL_RU.md) - Как собрать все
+  доступные пресеты скриптами `misc/bi_all.sh` и
+  `misc/bi_all.cmake`
