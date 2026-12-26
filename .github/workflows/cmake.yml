@@ -602,8 +602,12 @@ jobs:
         if (NOT "x${{ matrix.config.preset }}" STREQUAL "x")
           # The Tracy cross-build smoke runs on PR events only: release
           # and master artifacts must stay free of the profiler client.
+          # Fork PRs build under pull_request_target (the build job's
+          # own gate keeps untrusted forks out), so both PR events count.
           set(_tracy_extra_args "")
-          if ("${{ github.event_name }}" STREQUAL "pull_request"
+          set(_pr_event "${{ github.event_name }}")
+          if ((_pr_event STREQUAL "pull_request"
+               OR _pr_event STREQUAL "pull_request_target")
               AND "x${{ matrix.config.tracy }}" STREQUAL "xtrue")
             set(_tracy_extra_args
               "-DPTUSA_TRACY=ON" "-DPTUSA_TRACY_LUA_HOOK=ON")
