@@ -445,15 +445,23 @@ target_link_libraries(${PROJECT_NAME} PRIVATE liblua_static toluapp_lib_static z
 target_link_libraries(libptusa_main toluapp_lib_static zlibstatic fmt::fmt)
 
 if(PTUSA_TRACY)
-    # Instrument only the production executable. Keeping TracyClient out of
-    # the test binaries preserves ctest timing and exit codes; the guarded
+    # Instrument the production executable and, on AXC controllers, the
+    # PLCnext application library. Keeping TracyClient out of the test
+    # binaries preserves ctest timing and exit codes; the guarded
     # instrumentation compiles to nothing there because TRACY_ENABLE is a
     # PUBLIC definition of the TracyClient target.
     target_link_libraries(${PROJECT_NAME} PRIVATE TracyClient)
+    if(TARGET PtusaPLCnextEngineer)
+        target_link_libraries(PtusaPLCnextEngineer PRIVATE TracyClient)
+    endif()
     if(PTUSA_TRACY_LUA_HOOK)
         # The line level Lua hook slows the control cycle; it stays
         # opt-in even inside a profiling build.
         target_compile_definitions(${PROJECT_NAME} PRIVATE TRACY_LUA_HOOK)
+        if(TARGET PtusaPLCnextEngineer)
+            target_compile_definitions(PtusaPLCnextEngineer
+                PRIVATE TRACY_LUA_HOOK)
+        endif()
     endif()
 endif()
 
