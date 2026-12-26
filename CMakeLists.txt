@@ -450,6 +450,11 @@ if(PTUSA_TRACY)
     # instrumentation compiles to nothing there because TRACY_ENABLE is a
     # PUBLIC definition of the TracyClient target.
     target_link_libraries(${PROJECT_NAME} PRIVATE TracyClient)
+    if(PTUSA_TRACY_LUA_HOOK)
+        # The line level Lua hook slows the control cycle; it stays
+        # opt-in even inside a profiling build.
+        target_compile_definitions(${PROJECT_NAME} PRIVATE TRACY_LUA_HOOK)
+    endif()
 endif()
 
 target_link_libraries(${PROJECT_NAME} PRIVATE open62541::open62541)

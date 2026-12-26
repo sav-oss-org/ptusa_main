@@ -50,32 +50,56 @@ int main_cycle()
 
     G_DEVICE_MANAGER()->evaluate_io();
 
+#ifdef TRACY_ENABLE
+        {
+        ZoneScopedN( "valve_evaluate" );
+        valve::evaluate();
+        }
+#else
     valve::evaluate();
+#endif
 
 #ifdef TRACY_ENABLE
-    {
-    ZoneScopedN( "tech_objects_evaluate" );
-    G_TECH_OBJECT_MNGR()->evaluate();
-    }
+        {
+        ZoneScopedN( "tech_objects_evaluate" );
+        G_TECH_OBJECT_MNGR()->evaluate();
+        }
 #else
     G_TECH_OBJECT_MNGR()->evaluate();
 #endif
     sleep_ms( G_PROJECT_MANAGER->sleep_time_ms );
 
+#ifdef TRACY_ENABLE
+        {
+        ZoneScopedN( "write_outputs" );
+        if ( !G_NO_IO_NODES && !G_READ_ONLY_IO_NODES )
+            {
+            G_IO_MANAGER()->write_outputs();
+            }
+        }
+#else
     if ( !G_NO_IO_NODES && !G_READ_ONLY_IO_NODES )
         G_IO_MANAGER()->write_outputs();
+#endif
     sleep_ms( G_PROJECT_MANAGER->sleep_time_ms );
 
 #ifdef TRACY_ENABLE
-    {
-    ZoneScopedN( "tcp_communicator_evaluate" );
-    G_CMMCTR->evaluate();
-    }
+        {
+        ZoneScopedN( "tcp_communicator_evaluate" );
+        G_CMMCTR->evaluate();
+        }
 #else
     G_CMMCTR->evaluate();
 #endif
 
+#ifdef TRACY_ENABLE
+        {
+        ZoneScopedN( "params_manager_evaluate" );
+        params_manager::get_instance()->evaluate();
+        }
+#else
     params_manager::get_instance()->evaluate();
+#endif
 
     if ( G_PAC_INFO()->par[ PAC_info::P_IS_OPC_UA_SERVER_ACTIVE ] == 1 )
         {
