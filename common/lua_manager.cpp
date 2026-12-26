@@ -6,12 +6,25 @@
 
 #include "fmt/format.h"
 
+#if defined( WIN_OS ) && defined( TRACY_ENABLE ) && defined( TRACY_LUA_HOOK )
+// The Windows min/max macros clash with std::min inside TracyLua.hpp;
+// NOMINMAX must precede the <Windows.h> include below.
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#endif // WIN_OS && TRACY_ENABLE && TRACY_LUA_HOOK
+
 #ifdef WIN_OS
 #include <Windows.h>
 
 #endif // OS_WIN
 
 #include "lua_manager.h"
+
+#if defined( TRACY_ENABLE ) && defined( TRACY_LUA_HOOK )
+// TracyLua.hpp expects the Lua headers to be included first.
+#include "tracy/TracyLua.hpp"
+#endif
 
 #include "prj_mngr.h"
 #include "device/device.h"
@@ -218,6 +231,13 @@ int lua_manager::init( lua_State* lua_state, const char* script_name,
 
         lua_gc( L, LUA_GCSTOP, 0 );
         luaL_openlibs( L );    // Open standard libraries.
+#if defined( TRACY_ENABLE ) && defined( TRACY_LUA_HOOK )
+        // Line level Lua sampling for profiling builds; it costs CPU, so
+        // it is opt-in with -DPTUSA_TRACY_LUA_HOOK=ON on top of
+        // -DPTUSA_TRACY=ON.
+        lua_sethook(
+            L, tracy::LuaHook, LUA_MASKCALL | LUA_MASKLINE | LUA_MASKRET, 0 );
+#endif
         }
     else
         {

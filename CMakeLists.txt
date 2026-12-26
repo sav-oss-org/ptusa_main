@@ -127,6 +127,9 @@ add_subdirectory(deps/lunarmodules/term EXCLUDE_FROM_ALL)
 add_subdirectory(deps/lunarmodules/luassert EXCLUDE_FROM_ALL)
 
 add_subdirectory(deps/lunarmodules/luasql EXCLUDE_FROM_ALL)
+
+add_subdirectory(deps/tracy EXCLUDE_FROM_ALL)
+
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/ToluaCopyIfDifferent.cmake")
 
 file(GLOB common_src CONFIGURE_DEPENDS
@@ -440,6 +443,27 @@ endif()
 
 target_link_libraries(${PROJECT_NAME} PRIVATE liblua_static toluapp_lib_static zlibstatic fmt::fmt)
 target_link_libraries(libptusa_main toluapp_lib_static zlibstatic fmt::fmt)
+
+if(PTUSA_TRACY)
+    # Instrument the production executable and, on AXC controllers, the
+    # PLCnext application library. Keeping TracyClient out of the test
+    # binaries preserves ctest timing and exit codes; the guarded
+    # instrumentation compiles to nothing there because TRACY_ENABLE is a
+    # PUBLIC definition of the TracyClient target.
+    target_link_libraries(${PROJECT_NAME} PRIVATE TracyClient)
+    if(TARGET PtusaPLCnextEngineer)
+        target_link_libraries(PtusaPLCnextEngineer PRIVATE TracyClient)
+    endif()
+    if(PTUSA_TRACY_LUA_HOOK)
+        # The line level Lua hook slows the control cycle; it stays
+        # opt-in even inside a profiling build.
+        target_compile_definitions(${PROJECT_NAME} PRIVATE TRACY_LUA_HOOK)
+        if(TARGET PtusaPLCnextEngineer)
+            target_compile_definitions(PtusaPLCnextEngineer
+                PRIVATE TRACY_LUA_HOOK)
+        endif()
+    endif()
+endif()
 
 target_link_libraries(${PROJECT_NAME} PRIVATE open62541::open62541)
 target_link_libraries(libptusa_main open62541::open62541)

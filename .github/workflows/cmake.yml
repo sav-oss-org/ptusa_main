@@ -338,6 +338,9 @@ jobs:
             os: ubuntu-latest,
             targets: "ptusa_main libptusa_main PtusaPLCnextEngineer",
             run_tests: "false",
+            # PR-only smoke of the Tracy cross build; the flag is
+            # ignored on master and release runs (see Configure).
+            tracy: "true",
 
             axc: "AXCF2000EA",
             preset: "build-linux-AXCF2000-2026-LTS-Release",
@@ -597,8 +600,21 @@ jobs:
         endif()
 
         if (NOT "x${{ matrix.config.preset }}" STREQUAL "x")
+          # The Tracy cross-build smoke runs on PR events only: release
+          # and master artifacts must stay free of the profiler client.
+          # Fork PRs build under pull_request_target (the build job's
+          # own gate keeps untrusted forks out), so both PR events count.
+          set(_tracy_extra_args "")
+          set(_pr_event "${{ github.event_name }}")
+          if ((_pr_event STREQUAL "pull_request"
+               OR _pr_event STREQUAL "pull_request_target")
+              AND "x${{ matrix.config.tracy }}" STREQUAL "xtrue")
+            set(_tracy_extra_args
+              "-DPTUSA_TRACY=ON" "-DPTUSA_TRACY_LUA_HOOK=ON")
+          endif()
           execute_process(
             COMMAND cmake --preset ${{ matrix.config.preset }}
+                    ${_tracy_extra_args}
             RESULT_VARIABLE result
           )
         else()
