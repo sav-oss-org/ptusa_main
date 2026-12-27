@@ -104,7 +104,7 @@ int project_manager::proc_main_params( int argc, const char* argv[] )
     if ( std::error_code ec; !std::filesystem::exists( s, ec ) )
         {
         fmt::print( "Error: Script file '{}' does not exist.\n", s.string() );
-        return 1;
+        return 2;
         }
     main_script = s.lexically_normal().generic_string();
 

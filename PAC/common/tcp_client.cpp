@@ -90,8 +90,11 @@ int tcp_client::checkConnection()
             if ( connectres == ACS_DISCONNECTED )
                 {
                 async_result = AR_SOCKETERROR;
-                reconnectTimeout > maxreconnectTimeout ? maxreconnectTimeout
-                                                       : reconnectTimeout *= 2;
+                // Saturate before doubling so the backoff never exceeds the
+                // cap and the multiplication cannot overflow.
+                reconnectTimeout = reconnectTimeout > maxreconnectTimeout / 2
+                                       ? maxreconnectTimeout
+                                       : reconnectTimeout * 2;
                 return 0;
                 }
 
