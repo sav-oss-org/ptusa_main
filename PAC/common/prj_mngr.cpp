@@ -254,6 +254,11 @@ int project_manager::proc_main_params( int argc, const char* argv[] )
 
     sleep_time_ms = result[ "sleep_time" ].as<unsigned int>();
 
+    if ( result.count( "min_cycle_time" ) )
+        {
+        min_cycle_time = result[ "min_cycle_time" ].as<unsigned int>();
+        }
+
     // Нормализуем пути и гарантируем слеш на конце через /= "".
     auto p_norm = std::filesystem::path( result[ "path" ].as<std::string>() )
                       .lexically_normal() /

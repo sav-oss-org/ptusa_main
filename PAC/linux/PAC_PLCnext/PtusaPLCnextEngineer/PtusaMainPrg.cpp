@@ -36,8 +36,6 @@ namespace PtusaPLCnextEngineer
 
     void PtusaMainPrg::Execute()
         {
-        static long int sleep_time_ms = 2;
-
         if ( ptusaMainCmpnt.init_flag && !ptusaMainCmpnt.error_flag )
             {
             G_LOG->info(
@@ -72,8 +70,8 @@ namespace PtusaPLCnextEngineer
                     }
                 }
 
-            sprintf( G_LOG->msg, "Starting main loop! Sleep time is %li ms.",
-                sleep_time_ms );
+            sprintf( G_LOG->msg, "Starting main loop! Sleep time is %u ms.",
+                G_PROJECT_MANAGER->sleep_time_ms );
             G_LOG->write_log( i_log::P_INFO );
 
             ptusaMainCmpnt.init_flag = false;
