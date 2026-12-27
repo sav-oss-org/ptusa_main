@@ -18,6 +18,7 @@ nvram.txt
 Debug
 _codeql_build_dir
 _codeql_detected_source_root
+local*.*
 
 # local ACF packaging settings (controller address, ssh key)
 tools/local-settings.cmake
