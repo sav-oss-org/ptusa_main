@@ -896,9 +896,11 @@ gtest_discover_tests(main_test
 
 # Прогон main_test в одном процессе со случайным порядком тестов
 # (--gtest_shuffle) для отлова зависимостей от порядка выполнения
-# (см. issue #1501 и #1502). gtest печатает в лог сид выбранный
-# случайно, поэтому упавший порядок воспроизводится ключом
-# --gtest_random_seed.
+# (см. issue #1501 и #1502). Порядок задаёт сид; в режиме
+# --gtest_brief=1 gtest его не печатает, поэтому сид выбирает и
+# печатает в лог обёртка cmake/RunShuffledTests.cmake, а при сбое
+# она дополнительно печатает имена упавших тестов и полную команду
+# повтора порядка через --gtest_random_seed.
 #
 # Каждый тест штатно исполняется своим отдельным процессом (см.
 # gtest_discover_tests выше), поэтому зависимости по общим файлам и
@@ -982,10 +984,10 @@ set_tests_properties(main_test.shuffle_order.setup
     PROPERTIES FIXTURES_SETUP shuffle_run_dir)
 
 add_test(NAME main_test.shuffle_order
-    COMMAND $<TARGET_FILE:main_test>
-        --gtest_shuffle
-        --gtest_brief=1
-        --gtest_filter=-${MAIN_TEST_SHUFFLE_FILTER_STR})
+    COMMAND ${CMAKE_COMMAND}
+        -Dbinary=$<TARGET_FILE:main_test>
+        -Dfilter=-${MAIN_TEST_SHUFFLE_FILTER_STR}
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/RunShuffledTests.cmake)
 
 set_tests_properties(main_test.shuffle_order
     PROPERTIES
