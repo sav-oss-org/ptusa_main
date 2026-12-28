@@ -923,6 +923,7 @@ set(MAIN_TEST_SHUFFLE_FILTER
     "i_simple_error.modbus_client:"
     "LuaManagerTest.*:"
     "main_cycle.main_cycle:"
+    "main_cycle.min_cycle_time_guard:"
     "OPCUA_server.evaluate:"
     # Строки добавлены по CI-перемешиванию на Linux
     # после обновления ветки: в однопроцессном

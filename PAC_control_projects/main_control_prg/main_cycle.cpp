@@ -29,8 +29,6 @@ int main_cycle()
     cycles_cnt++;
 #endif // TEST_SPEED
 
-    static uint32_t min_cycle_time = G_PROJECT_MANAGER->min_cycle_time;
-
     if ( G_DEBUG )
         {
         fflush( stdout );
@@ -92,6 +90,8 @@ int main_cycle()
     static uint32_t cycle_time = 0;
     cycle_time = get_delta_millisec( st_time );
     G_PAC_INFO()->set_cycle_time( cycle_time );
+
+    const u_int min_cycle_time = G_PROJECT_MANAGER->min_cycle_time;
 
     //A fast cycle is fine, but a cycle shorter than min_cycle_time ms is
     //padded with sleep to limit CPU load.
