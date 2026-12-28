@@ -4,6 +4,10 @@
 # cmake -D LIST_ONLY=true -P ./misc/bi_all.cmake
 # To run only configure presets whose name matches a regular expression:
 # cmake -D CFG_FILTER:string="^windows-VS" -P ./misc/bi_all.cmake
+# To run the listed configure presets and save the selection into
+# .bi_all_presets for the next run (the file is shared with
+# misc/bi_all.sh):
+# cmake -D SELECT:string="windows-VS2026-default" -P ./misc/bi_all.cmake
 
 # CMake port of misc/bi_all.sh. Runs natively wherever CMake runs:
 # no sh and no Python are required. It discovers configure
@@ -12,6 +16,12 @@
 # each of them with the build presets that reference it, and runs
 # bi.cmake for every pair. Per-preset and total timings are printed
 # with cmake_echo_color, as bi_all.sh and bi.cmake do with colors.
+#
+# Script mode cannot read terminal input, so this script never prompts
+# interactively. The selection order is: the SELECT option, then the
+# saved selection file .bi_all_presets (written by misc/bi_all.sh or by
+# a previous SELECT run), then every discovered pair narrowed by
+# CFG_FILTER. The saved file can also be edited by hand.
 #
 # Note: standard execute_process() runs its COMMAND list as one
 # pipeline, not side by side, and has no PARALLEL option (checked
@@ -609,7 +619,73 @@ endforeach()
 print_table("${vc_names}" "${vc_disps}" "Available configure presets:")
 print_table("${vb_names}" "${vb_disps}" "Available build presets:")
 
-# Apply the optional name filter to the run list only.
+# Resolve the selection. Script mode cannot prompt interactively, so
+# the order is: the SELECT option, then the saved selection file
+# written by bi_all.sh or by a previous SELECT run, then every
+# discovered pair; CFG_FILTER narrows the chosen list further.
+set(selection_file "${repo_root}/.bi_all_presets")
+
+# Saved names for the next run; "#" comments and blank lines skipped.
+set(saved_names "")
+if(EXISTS "${selection_file}")
+    file(STRINGS "${selection_file}" saved_lines)
+    foreach(line IN LISTS saved_lines)
+        string(STRIP "${line}" line)
+        if(line MATCHES "^#" OR line STREQUAL "")
+            continue()
+        endif()
+        if(NOT line IN_LIST saved_names)
+            list(APPEND saved_names "${line}")
+        endif()
+    endforeach()
+endif()
+
+set(saved_sel "")
+set(saved_missing "")
+foreach(name IN LISTS saved_names)
+    if(name IN_LIST pair_cfg)
+        list(APPEND saved_sel "${name}")
+    else()
+        list(APPEND saved_missing "${name}")
+    endif()
+endforeach()
+if(saved_missing)
+    string(REPLACE ";" ", " missing_text "${saved_missing}")
+    echo_color(yellow TRUE
+        "Saved presets no longer discovered, skipped: ${missing_text}")
+endif()
+
+set(sel_cfg "")
+if(SELECT)
+    string(REPLACE "," ";" select_names "${SELECT}")
+    foreach(name IN LISTS select_names)
+        string(STRIP "${name}" name)
+        if(name STREQUAL "")
+            continue()
+        endif()
+        if(NOT name IN_LIST pair_cfg)
+            message(FATAL_ERROR
+                "SELECT lists unknown configure preset '${name}'.")
+        endif()
+        if(NOT name IN_LIST sel_cfg)
+            list(APPEND sel_cfg "${name}")
+        endif()
+    endforeach()
+    if(NOT sel_cfg)
+        message(FATAL_ERROR "SELECT lists no configure preset.")
+    endif()
+    string(REPLACE ";" ", " select_text "${sel_cfg}")
+    echo_color(cyan TRUE "SELECT pairs: ${select_text}")
+elseif(saved_sel)
+    set(sel_cfg "${saved_sel}")
+    string(REPLACE ";" ", " saved_text "${saved_sel}")
+    echo_color(cyan TRUE
+        "Using the saved selection from ${selection_file}: ${saved_text}")
+else()
+    set(sel_cfg "${pair_cfg}")
+endif()
+
+# Build the run list from the selection, then apply the name filter.
 set(run_cfg "")
 set(run_bld "")
 set(run_short "")
@@ -618,6 +694,9 @@ if(pairc GREATER 0)
     math(EXPR plast "${pairc} - 1")
     foreach(k RANGE 0 ${plast})
         list(GET pair_cfg ${k} cname)
+        if(NOT cname IN_LIST sel_cfg)
+            continue()
+        endif()
         if(CFG_FILTER AND NOT cname MATCHES "${CFG_FILTER}")
             continue()
         endif()
@@ -627,6 +706,16 @@ if(pairc GREATER 0)
         list(APPEND run_bld "${bname}")
         list(APPEND run_short "${short}")
     endforeach()
+endif()
+
+# Persist an explicit SELECT so the next run can repeat it without the
+# option; LIST_ONLY validates the names without writing the file.
+if(SELECT AND NOT LIST_ONLY)
+    string(TIMESTAMP sel_ts "%Y-%m-%d %H:%M")
+    string(REPLACE ";" "\n" sel_body "${sel_cfg}")
+    file(WRITE "${selection_file}"
+        "# bi_all selection, saved ${sel_ts}\n${sel_body}\n")
+    echo_color(cyan TRUE "Selection saved to ${selection_file}.")
 endif()
 
 if(LIST_ONLY)

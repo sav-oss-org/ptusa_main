@@ -301,3 +301,5 @@ Currently documented devices:
 + [Code Style Guide](docs/style.md) - Coding standards and conventions
 + [Contributing Guide](docs/CONTRIBUTING.md) - How to contribute to the project
 + [Release Process](docs/RELEASE_PROCESS.md) - How CI builds releases
++ [Build All Presets](docs/BUILD_ALL.md) - How to build every preset
+  available on a machine with `misc/bi_all.sh` and `misc/bi_all.cmake`
