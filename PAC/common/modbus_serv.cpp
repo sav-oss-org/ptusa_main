@@ -11,6 +11,35 @@ char ModbusServ::updatePrgFlag[ 11 ] = { 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1 };
 
 extern int isMsa;
 
+namespace
+    {
+    /// @brief Значение катушки (область `0x`) для устройства.
+    ///
+    /// Для клапана возвращается положение без учета ручного режима и
+    /// ошибок обратной связи. Клапан, остановленный вне конечных
+    /// положений (`V_STOP`), не считается открытым. Для остальных
+    /// устройств отрицательное состояние (код ошибки) считается
+    /// выключенным состоянием.
+    int get_coil_state( const device* dev )
+        {
+        if ( const auto* v = dynamic_cast<const valve*>( dev ) )
+            {
+            switch ( v->get_valve_state() )
+                {
+                case valve::V_ON:
+                case valve::V_UPPER_SEAT:
+                case valve::V_LOWER_SEAT:
+                    return 1;
+
+                default:
+                    return 0;
+                }
+            }
+
+        return dev->get_state() > 0 ? 1 : 0;
+        }
+    }
+
 unsigned char ModbusServ::UTable[ 128 ][ 2 ] = { { 0x4, 0x2 }, { 0x4, 0x3 },
     { 0x20, 0x1A }, { 0x4, 0x53 }, { 0x20, 0x1E }, { 0x20, 0x26 },
     { 0x20, 0x20 }, { 0x20, 0x21 }, { 0x20, 0xAC }, { 0x20, 0x30 },
@@ -82,8 +111,8 @@ long ModbusServ::ModbusService(
                         case C_LINE8VALVES:
                         case C_LINE9VALVES:
                             ForceBit( i, &outdata[ 3 ],
-                                get_device( coilgroup, objnumber )
-                                    ->get_state() );
+                                get_coil_state(
+                                    get_device( coilgroup, objnumber ) ) );
                             break;
                         case C_LS:
                             ForceBit( i, &outdata[ 3 ],
@@ -126,10 +155,14 @@ long ModbusServ::ModbusService(
                                 switch ( objnumber )
                                     {
                                     case RETPUMP_STATE:
+                                        // Отрицательное состояние насоса -
+                                        // код ошибки.
                                         ForceBit( i, &outdata[ 3 ],
                                             cipline_tech_object::Mdls[ line -
                                                                        1 ]
-                                                ->GetRetState() );
+                                                    ->GetRetState() > 0
+                                                ? 1
+                                                : 0 );
                                         break;
                                     case RETPUMP_ISUSED:
                                         ForceBit( i, &outdata[ 3 ],
