@@ -49,40 +49,38 @@ int project_manager::proc_main_params( int argc, const char* argv[] )
 #endif // defined WIN_OS
 
     options.add_options()( "v,version", "Print version info" )( "d,debug",
-        "Enable debugging", cxxopts::value<bool>()->default_value( "false" ) )
+        "Enable debugging", cxxopts::value<bool>()->default_value( "false" ) );
 
-        ( "no_io", "No communicate with I\\O nodes",
-            cxxopts::value<bool>()->default_value( DEFAULT_NO_IO ) )(
-            "read_only_io", "Read only from I\\O nodes",
-            cxxopts::value<bool>()->default_value( DEFAULT_NO_IO ) )
+    options.add_options()( "no_io", "No communicate with I\\O nodes",
+        cxxopts::value<bool>()->default_value( DEFAULT_NO_IO ) )(
+        "read_only_io", "Read only from I\\O nodes",
+        cxxopts::value<bool>()->default_value( DEFAULT_NO_IO ) );
 
-            ( "p,port", "Param port",
+    options.add_options()( "p,port", "Param port",
+        cxxopts::value<int>()->default_value( "10000" ) )(
+        "h,help", "Print help info" )( "r,rcrc", "Reset params" );
 
-                cxxopts::value<int>()->default_value( "10000" ) )(
-                "h,help", "Print help info" )( "r,rcrc", "Reset params" )
+    options.add_options()( "opc", "OPC UA server behavior (off, r, rw)",
+        cxxopts::value<std::string>() )( "opc_user",
+        "OPC UA server user name, no endpoint encryption",
+        cxxopts::value<std::string>() )( "opc_pass",
+        "OPC UA server password, no endpoint encryption",
+        cxxopts::value<std::string>() )( "opc_pass_file",
+        "OPC UA password file, not shown in process list",
+        cxxopts::value<std::string>() );
 
-                ( "opc", "OPC UA server behavior (off, r, rw)",
-                    cxxopts::value<std::string>() )( "opc_user",
-                    "OPC UA server user name, no endpoint encryption",
-                    cxxopts::value<std::string>() )( "opc_pass",
-                    "OPC UA server password, no endpoint encryption",
-                    cxxopts::value<std::string>() )( "opc_pass_file",
-                    "OPC UA password file, not shown in process list",
-                    cxxopts::value<std::string>() )
+    options.add_options()( "sys_path", "Sys path",
+        cxxopts::value<std::string>()->default_value( "./sys" ) )(
+        "path", "Path", cxxopts::value<std::string>()->default_value( "." ) )(
+        "extra_paths", "Extra paths",
+        cxxopts::value<std::string>()->default_value( "./dairy-sys" ) )(
+        "sleep_time", "Sleep time, ms",
+        cxxopts::value<unsigned int>()->default_value( "2" ) )(
+        "min_cycle_time", "Minimum cycle time, ms",
+        cxxopts::value<unsigned int>()->default_value( "0" ) );
 
-                    ( "sys_path", "Sys path",
-                        cxxopts::value<std::string>()->default_value(
-                            "./sys" ) )( "path", "Path",
-                        cxxopts::value<std::string>()->default_value( "." ) )(
-                        "extra_paths", "Extra paths",
-                        cxxopts::value<std::string>()->default_value(
-                            "./dairy-sys" ) )( "sleep_time", "Sleep time, ms",
-                        cxxopts::value<unsigned int>()->default_value( "2" ) )(
-                        "min_cycle_time", "Minimum cycle time, ms",
-                        cxxopts::value<unsigned int>()->default_value( "0" ) )
-
-                        ( "script", "The script file to execute",
-                            cxxopts::value<std::string>() );
+    options.add_options()(
+        "script", "The script file to execute", cxxopts::value<std::string>() );
 
     options.parse_positional( { "script" } );
     options.positional_help( "<script>" );
