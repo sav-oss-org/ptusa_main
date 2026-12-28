@@ -77,7 +77,9 @@ int project_manager::proc_main_params( int argc, const char* argv[] )
                         "extra_paths", "Extra paths",
                         cxxopts::value<std::string>()->default_value(
                             "./dairy-sys" ) )( "sleep_time", "Sleep time, ms",
-                        cxxopts::value<unsigned int>()->default_value( "2" ) )
+                        cxxopts::value<unsigned int>()->default_value( "2" ) )(
+                        "min_cycle_time", "Minimum cycle time, ms",
+                        cxxopts::value<unsigned int>()->default_value( "0" ) )
 
                         ( "script", "The script file to execute",
                             cxxopts::value<std::string>() );
@@ -254,10 +256,7 @@ int project_manager::proc_main_params( int argc, const char* argv[] )
 
     sleep_time_ms = result[ "sleep_time" ].as<unsigned int>();
 
-    if ( result.count( "min_cycle_time" ) )
-        {
-        min_cycle_time = result[ "min_cycle_time" ].as<unsigned int>();
-        }
+    min_cycle_time = result[ "min_cycle_time" ].as<unsigned int>();
 
     // Нормализуем пути и гарантируем слеш на конце через /= "".
     auto p_norm = std::filesystem::path( result[ "path" ].as<std::string>() )
