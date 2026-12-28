@@ -337,6 +337,13 @@ Usage:
     output = testing::internal::GetCapturedStdout();
     EXPECT_EQ( output, build_info::GetVersionText() );
 
+    // A missing script file is a usage error, not informational output.
+    const char* argv_missing[] = { "ptusa_main.exe", "no_such_script.plua" };
+    testing::internal::CaptureStdout();
+    res = G_PROJECT_MANAGER->proc_main_params( 2, argv_missing );
+    testing::internal::GetCapturedStdout();
+    ASSERT_EQ( 2, res );
+
 
     auto get_time_hook = subhook_new( reinterpret_cast<void*>( &get_time ),
         reinterpret_cast<void*>( &get_fixed_time ), SUBHOOK_64BIT_OFFSET );
