@@ -85,7 +85,7 @@ jobs:
           persist-credentials: false
 
       - name: 'Commit check'
-        uses: commit-check/commit-check-action@15adc23891163b25e861e05966fdbe20366a3067 # v2.28.0
+        uses: commit-check/commit-check-action@8146fbed48ff5bc6ee925cfd1983469913e69018 # v2.28.1
         with:
           message: true
           # The branch rule is off in .github/cchk.toml; the
