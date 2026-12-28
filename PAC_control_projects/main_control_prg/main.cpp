@@ -88,7 +88,9 @@ int main( int argc, const char* argv[] )
     int res = G_PROJECT_MANAGER->proc_main_params( argc, argv_utf8 );
     if ( res )
         {
-        exit( EXIT_SUCCESS );
+        // 1 means help/version was printed; other non-zero values mean a
+        // usage error, e.g. a missing script file.
+        return res == 1 ? EXIT_SUCCESS : EXIT_FAILURE;
         }
 
     //-Инициализация Lua.
