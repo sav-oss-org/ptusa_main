@@ -1,4 +1,5 @@
 #define _USE_MATH_DEFINES // for C++
+#include <array>
 #include <cmath>
 #include <cstring>
 #include "fmt/format.h"
@@ -2055,8 +2056,10 @@ void temperature_e_iolink::evaluate_io()
     auto data = reinterpret_cast<std::byte*>( get_AI_data( C_AI_INDEX ) );
     if ( !data ) return;
 
-    std::swap( data[ 0 ], data[ 1 ] );
-    memcpy( &info, data, 2 );
+    // Буфер узла менять нельзя: если новых данных нет (потеряна связь), то в
+    // следующем цикле перестановка вернет байты обратно и значение исказится.
+    const std::array<std::byte, 2> bytes{ data[ 1 ], data[ 0 ] };
+    std::memcpy( &info, bytes.data(), bytes.size() );
     }
 //-----------------------------------------------------------------------------
 const char* temperature_e_iolink::get_error_description()
@@ -2255,11 +2258,12 @@ float wages_RS232::get_value_from_wages()
         return value;
         }
 
-    std::swap( data[ 6 ], data[ 7 ] );
-    std::swap( data[ 8 ], data[ 9 ] );
-    std::swap( data[ 10 ], data[ 11 ] );
+    // Буфер узла не изменяем, так как без новых данных перестановка в
+    // следующем цикле вернет байты обратно.
+    const std::array<char, 7> text{ data[ 7 ], data[ 6 ], data[ 9 ], data[ 8 ],
+        data[ 11 ], data[ 10 ], '\0' };
     state = 1;
-    value = static_cast<float>( atof( data + 6 ) );
+    value = static_cast<float>( atof( text.data() ) );
     return value;
     }
 
@@ -2450,11 +2454,13 @@ void wages_pxc_axl::evaluate_io()
 
     if ( !data ) return;
 
-    //Reverse byte order to get correct int32.
-    std::swap( data[ 0 ], data[ 2 ] );
-    std::swap( data[ 1 ], data[ 3 ] );
+    // Перестановка слов для получения int32. Буфер узла не изменяем: без новых
+    // данных следующий цикл вернет байты обратно.
+    const std::array<std::byte, 4> bytes{ data[ 2 ], data[ 3 ], data[ 0 ],
+        data[ 1 ] };
     int weigth = 0;
-    std::memcpy( &weigth, data, sizeof( weigth ) );
+    static_assert( sizeof( weigth ) == sizeof( bytes ) );
+    std::memcpy( &weigth, bytes.data(), bytes.size() );
     w = 0.001f * static_cast<float>( weigth ) *
         get_par( static_cast<int>( CONSTANTS::P_K ) );
 
