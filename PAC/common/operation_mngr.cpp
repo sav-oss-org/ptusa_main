@@ -179,6 +179,7 @@ int operation::start( int new_run_step )
             break;
 
         case UNPAUSING:
+            states[ UNPAUSING ]->finalize();
             to_run_state( new_run_step );
             break;
 
