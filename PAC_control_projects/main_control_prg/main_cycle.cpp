@@ -38,14 +38,12 @@ int main_cycle()
     sleep_ms( G_PROJECT_MANAGER->sleep_time_ms );
 
     if ( !G_NO_IO_NODES ) G_IO_MANAGER()->read_inputs();
-    sleep_ms( G_PROJECT_MANAGER->sleep_time_ms );
 
     G_DEVICE_MANAGER()->evaluate_io();
 
     valve::evaluate();
 
     G_TECH_OBJECT_MNGR()->evaluate();
-    sleep_ms( G_PROJECT_MANAGER->sleep_time_ms );
 
     if ( !G_NO_IO_NODES && !G_READ_ONLY_IO_NODES )
         G_IO_MANAGER()->write_outputs();
@@ -92,6 +90,15 @@ int main_cycle()
     static uint32_t cycle_time = 0;
     cycle_time = get_delta_millisec( st_time );
     G_PAC_INFO()->set_cycle_time( cycle_time );
+
+    const u_int min_cycle_time = G_PROJECT_MANAGER->min_cycle_time;
+
+    //A fast cycle is fine, but a cycle shorter than min_cycle_time ms is
+    //padded with sleep to limit CPU load.
+    if ( cycle_time < min_cycle_time )
+        {
+        sleep_ms( min_cycle_time - cycle_time );
+        }
 
     if ( max_iteration_cycle_time < cycle_time )
         {

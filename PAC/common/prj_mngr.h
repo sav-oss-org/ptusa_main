@@ -73,6 +73,7 @@ class project_manager
         std::string opc_pass;//Пароль клиентов OPC UA сервера.
 
         unsigned int sleep_time_ms = 0;
+        unsigned int min_cycle_time = 0;
 
     protected:
         void log_opc_mode() const;
