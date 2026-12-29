@@ -1059,10 +1059,11 @@ void valve_bottom_mix_proof::direct_set_state( int new_state )
 /// @brief Определение завершения отключения клапана с задержкой.
 bool valve_bottom_mix_proof::is_switching_off_finished()
     {
-    //Если сняли флаг закрытия, то удаляем из вектора
+    // Мини клапан не закрывается. Клапан можно удалить из вектора, только если
+    // уже прошла задержка его отключения, иначе он не закроется.
     if ( !is_closing_mini )
         {
-        return true;
+        return valve::is_switching_off_finished();
         }
 
     //Если завершилось время задержки, выключаем мини клапан перед удалением
@@ -1078,11 +1079,22 @@ bool valve_bottom_mix_proof::is_switching_off_finished()
     return false;
     };
 //-----------------------------------------------------------------------------
+void valve_bottom_mix_proof::evaluate_io()
+    {
+    // valve::evaluate() закрывает мини клапан только после off(). При ручной
+    // команде и set_state() клапана нет в очереди на отключение.
+    is_switching_off_finished();
+    }
+//-----------------------------------------------------------------------------
 void valve_bottom_mix_proof::direct_on()
     {
     if ( G_PAC_INFO()->is_emulator() ) return valve::direct_on();
 
     set_DO( DO_INDEX_L, 0 );
+
+    // Незавершенное закрытие отменяется, иначе после задержки оно закроет уже
+    // включенный клапан.
+    is_closing_mini = 0;
 
     if ( auto o = get_DO( DO_INDEX ); o == 0 )
         {

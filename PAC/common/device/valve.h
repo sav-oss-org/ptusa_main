@@ -160,10 +160,10 @@ class valve : public digital_io_device
         /// @brief Вектор бистабильных клапанов.
         static std::vector< valve_DO2_DI2_bistable* > v_bistable;
 
-    private:
         /// @brief Определение завершения отключения клапана с задержкой.
         virtual bool is_switching_off_finished();
 
+    private:
         bool is_switching_off = false;  ///< Выключается ли клапан с задержкой.
         uint32_t start_off_time =
             0;  ///< Время начала выключения клапана с задержкой.
@@ -564,6 +564,9 @@ class valve_bottom_mix_proof : public i_mix_proof, public valve
     public:
         /// @brief Определение завершения отключения клапана с задержкой.
         bool is_switching_off_finished() override;
+
+        /// @brief Закрытие мини клапана после задержки.
+        void evaluate_io() override;
 
 #ifdef _MSC_VER
 #pragma endregion Выключение мини клапана с задержкой.
