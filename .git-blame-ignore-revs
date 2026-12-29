@@ -12,3 +12,6 @@
 
 # Big-bang clang-format run of all C and C++ sources, PR #1511.
 b02d1553350aa500aba6aca063f24ec30e839f06
+
+# Format the drifted C++ files, PR #1756.
+eefb70a1ba6450efeddba861dfb47a9f7830253b
