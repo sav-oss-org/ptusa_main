@@ -1853,12 +1853,7 @@ void valve_iolink_gea_tvis_a15::direct_off()
         return valve::direct_off();
         }
 
-    if ( out_info->pv_y1 || out_info->pv_y2 || out_info->pv_y3 )
-        start_switch_time = get_millisec();
-
-    out_info->pv_y1 = false;
-    out_info->pv_y2 = false;
-    out_info->pv_y3 = false;
+    set_outputs( false, false, false );
     }
 //-----------------------------------------------------------------------------
 void valve_iolink_gea_tvis_a15::direct_on()
@@ -1868,12 +1863,23 @@ void valve_iolink_gea_tvis_a15::direct_on()
         return valve::direct_on();
         }
 
-    if ( !in_info.pv_y1_on || !in_info.pv_y2_on || !in_info.pv_y3_on )
+    set_outputs( true, false, false );
+    }
+//-----------------------------------------------------------------------------
+void valve_iolink_gea_tvis_a15::set_outputs( bool y1, bool y2, bool y3 )
+    {
+    // Операция подает команду в каждом цикле. Отсчёт времени на срабатывание
+    // клапана начинается только при изменении выходов, иначе ошибка обратной
+    // связи никогда не появится.
+    if ( out_info->pv_y1 != y1 || out_info->pv_y2 != y2 ||
+         out_info->pv_y3 != y3 )
+        {
         start_switch_time = get_millisec();
+        }
 
-    out_info->pv_y1 = true;
-    out_info->pv_y2 = false;
-    out_info->pv_y3 = false;
+    out_info->pv_y1 = y1;
+    out_info->pv_y2 = y2;
+    out_info->pv_y3 = y3;
     }
 //-----------------------------------------------------------------------------
 bool valve_iolink_gea_tvis_a15::get_fb_state() const
@@ -2056,13 +2062,11 @@ void valve_iolink_gea_tvis_a15_ds::direct_set_state( int new_state )
             break;
 
         case V_UPPER_SEAT:
-            direct_off();
-            out_info->pv_y3 = true;
+            set_outputs( false, false, true );
             break;
 
         case V_LOWER_SEAT:
-            direct_off();
-            out_info->pv_y2 = true;
+            set_outputs( false, true, false );
             break;
 
         default:
