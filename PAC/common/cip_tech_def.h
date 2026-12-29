@@ -625,6 +625,7 @@ class cipline_tech_object : public tech_object
         void addProgramToList( const char* programName, int programNmr );
         void loadProgramFromList( int selectedPrg );
         void closeLineValves() const;
+        void switchValvesToKanal();
         int isTank();
         int isLine();
         int getValvesConflict() const;

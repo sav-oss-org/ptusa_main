@@ -1558,6 +1558,16 @@ void cipline_tech_object::closeLineValves() const
     G_DEVICE_MANAGER()->disable_error_logging = false;
     }
 
+void cipline_tech_object::switchValvesToKanal()
+    {
+    V07->off();
+    V08->off();
+    V09->off();
+    V10->off();
+    V11->on();
+    V12->off();
+    }
+
 int cipline_tech_object::isTank()
     {
     if ( ( ( (int)rt_par_float[ P_OBJ_TYPE ] ) & 0xFF ) == 1 ||
@@ -4841,12 +4851,7 @@ int cipline_tech_object::_InitToObject(
     switch ( where )
         {
         case KANAL:
-            V07->off();
-            V08->off();
-            V09->off();
-            V10->off();
-            V11->on();
-            V12->off();
+            switchValvesToKanal();
             break;
         case TANK_W:
             if ( LWH->is_active() )
@@ -5059,12 +5064,7 @@ int cipline_tech_object::_InitFromObject(
     switch ( where )
         {
         case KANAL:
-            V07->off();
-            V08->off();
-            V09->off();
-            V10->off();
-            V11->on();
-            V12->off();
+            switchValvesToKanal();
             break;
         case TANK_W:
             V07->on();
@@ -5211,12 +5211,7 @@ int cipline_tech_object::_InitOporCIP(
     switch ( where )
         {
         case KANAL:
-            V07->off();
-            V08->off();
-            V09->off();
-            V10->off();
-            V11->on();
-            V12->off();
+            switchValvesToKanal();
             break;
         case TANK_W:
             V07->on();
@@ -5349,12 +5344,7 @@ int cipline_tech_object::_InitOporCirc(
     switch ( where )
         {
         case KANAL:
-            V07->off();
-            V08->off();
-            V09->off();
-            V10->off();
-            V11->on();
-            V12->off();
+            switchValvesToKanal();
             break;
         case TANK_W:
             V07->on();
@@ -5641,12 +5631,7 @@ int cipline_tech_object::_ToObject( int from, int where )
     switch ( where )
         {
         case KANAL:
-            V07->off();
-            V08->off();
-            V09->off();
-            V10->off();
-            V11->on();
-            V12->off();
+            switchValvesToKanal();
             break;
         case TANK_W:
             if ( LWH->is_active() )
@@ -5908,12 +5893,7 @@ int cipline_tech_object::_FromObject( int what, int where )
     switch ( where )
         {
         case KANAL:
-            V07->off();
-            V08->off();
-            V09->off();
-            V10->off();
-            V11->on();
-            V12->off();
+            switchValvesToKanal();
             break;
         case TANK_W:
             if ( LWH->is_active() )
@@ -5978,12 +5958,7 @@ int cipline_tech_object::_OporCIP( int where )
     switch ( where )
         {
         case KANAL:
-            V07->off();
-            V08->off();
-            V09->off();
-            V10->off();
-            V11->on();
-            V12->off();
+            switchValvesToKanal();
             break;
         case TANK_W:
             if ( LWH->is_active() )
@@ -6334,12 +6309,7 @@ int cipline_tech_object::_OporCirc( int where )
     switch ( where )
         {
         case KANAL:
-            V07->off();
-            V08->off();
-            V09->off();
-            V10->off();
-            V11->on();
-            V12->off();
+            switchValvesToKanal();
             break;
         case TANK_W:
             if ( LWH->is_active() )
@@ -6970,12 +6940,7 @@ int cipline_tech_object::SCInitPumping(
         {
         case KANAL:
             V06->on();
-            V07->off();
-            V08->off();
-            V09->off();
-            V10->off();
-            V11->on();
-            V12->off();
+            switchValvesToKanal();
             VWMG->off();
             VKMG->off();
             VSMG->off();
