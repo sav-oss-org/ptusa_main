@@ -98,6 +98,14 @@ void par_device::set_par( u_int idx, u_int offset, float value )
         }
     }
 //-----------------------------------------------------------------------------
+void par_device::save_par( u_int idx, u_int offset, float value )
+    {
+    if ( par )
+        {
+        par->save( offset + idx, value );
+        }
+    }
+//-----------------------------------------------------------------------------
 par_device::par_device( u_int par_cnt )
     {
     if ( par_cnt )

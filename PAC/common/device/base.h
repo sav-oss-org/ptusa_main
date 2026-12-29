@@ -62,6 +62,13 @@ class par_device : public i_Lua_save_device
         /// @param value - новое значение.
         void set_par( u_int idx, u_int offset, float value );
 
+        /// @brief Установка значения параметра с последующим сохранением.
+        ///
+        /// @param idx - индекс параметра (с единицы).
+        /// @param offset - смещение индекса.
+        /// @param value - новое значение.
+        void save_par( u_int idx, u_int offset, float value );
+
         /// @brief Установка значения рабочего параметра.
         ///
         /// @param idx - индекс рабочего параметра (с единицы).

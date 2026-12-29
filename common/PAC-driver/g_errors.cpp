@@ -173,7 +173,7 @@ int simple_error::set_cmd( int cmd, int object_alarm_number )
         case C_CMD_SUPPRESS:
             {
             current_state |= P_IS_SUPPRESS;
-            err_par[ P_PARAM_N ] = current_state;
+            err_par.save( P_PARAM_N, current_state );
             break;
             }
 
@@ -182,7 +182,7 @@ int simple_error::set_cmd( int cmd, int object_alarm_number )
             current_state |= P_IS_SUPPRESS;
             current_state ^= P_IS_SUPPRESS;
 
-            err_par[ P_PARAM_N ] = current_state;
+            err_par.save( P_PARAM_N, current_state );
             break;
             }
 
