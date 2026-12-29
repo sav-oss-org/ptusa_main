@@ -846,7 +846,8 @@ set(TCP_SOCKET_LOCKED_FILTER
     "pp_mode_alarm.e_communicate"
     "main_cycle.main_cycle"
     "PAC_info.set_cmd"
-    "LuaManagerTest.init_success")
+    "LuaManagerTest.init_success"
+    "PAC_critical_errors_manager.disabled_node_does_not_block_alarms")
 
 set(CIPLINE_SAVE_DEVICE_FILTER
     "cipline_tech_object.save_device")
