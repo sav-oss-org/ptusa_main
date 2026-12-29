@@ -1351,6 +1351,35 @@ TEST( cipline_tech_object, _InitOporCirc )
     G_LUA_MANAGER->free_Lua();
     }
 
+TEST( cipline_tech_object, _OporCirc_kanal )
+    {
+    auto L = lua_open();
+    G_LUA_MANAGER->set_Lua( L );
+
+    InitCipDevices();
+    cipline_tech_object cip1(
+        "CIP1", 1, TECH_TYPE_SELF_CLEAN, "CIP1", 1, 1, 200, 200, 200, 200 );
+
+    cip1.initline();
+    InitStationParams();
+
+    virtual_device water_tank_valve(
+        "TEST_OporCirc_V07", device::DT_DO, device::DST_DO_VIRT );
+    virtual_device kanal_valve(
+        "TEST_OporCirc_V11", device::DT_DO, device::DST_DO_VIRT );
+    cip1.V07 = static_cast<i_DO_device*>( &water_tank_valve );
+    cip1.V11 = static_cast<i_DO_device*>( &kanal_valve );
+    cip1.V07->on();
+    cip1.V11->off();
+
+    cip1._OporCirc( KANAL );
+
+    EXPECT_EQ( OFF, cip1.V07->get_state() );
+    EXPECT_EQ( ON, cip1.V11->get_state() );
+
+    G_LUA_MANAGER->free_Lua();
+    }
+
 TEST( cipline_tech_object, _InitCirc )
     {
     auto L = lua_open();
