@@ -403,8 +403,8 @@ class device_manager : public i_Lua_save_device
         /// @param dev_type Тип добавляемого устройства.
         /// @param dev_name Имя добавляемого устройства.
         /// @param new_dev_index Индекс, под которым устройство будет добавлено.
-        void check_range_addition( int dev_type, const char* dev_name,
-            int new_dev_index );
+        void check_range_addition(
+            int dev_type, const char* dev_name, int new_dev_index );
 
         std::vector< device* > project_devices; ///< Все устройства.
 
