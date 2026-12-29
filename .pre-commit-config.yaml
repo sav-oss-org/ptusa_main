@@ -9,6 +9,11 @@ repos:
     rev: v4.5.0
     hooks:
       - id: trailing-whitespace
+        # The three test files below embed serialized device state in
+        # C++ raw string literals. The runtime serializer emits
+        # trailing spaces inside those literals, so stripping them
+        # breaks the save_device/save tests. Keep them untouched.
+        exclude: '^test/(cip_tech_def_tests|params_recipe_manager_tests|tech_def_tests)\.cpp$'
       - id: end-of-file-fixer
       - id: check-yaml
   # C++ formatting policy (docs/style.md, .clang-format): the hook

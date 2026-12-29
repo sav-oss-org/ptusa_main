@@ -10,7 +10,7 @@ include_directories(PRIVATE ${LUA_INCLUDE_DIR})
 target_link_libraries(term_core PRIVATE liblua)
 
 set_target_properties(term_core PROPERTIES
-    OUTPUT_NAME core 
+    OUTPUT_NAME core
     PREFIX ""
     RUNTIME_OUTPUT_DIRECTORY  "${CMAKE_RUNTIME_OUTPUT_DIRECTORY}/term"
     LIBRARY_OUTPUT_DIRECTORY  "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/term"

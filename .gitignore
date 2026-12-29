@@ -28,4 +28,3 @@ tools/local-settings.cmake
 
 # сохранённый выбор пресетов для misc/bi_all.sh и misc/bi_all.cmake
 /.bi_all_presets
-
