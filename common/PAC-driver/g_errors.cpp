@@ -6,6 +6,7 @@
 #include "g_errors.h"
 #include "device/device.h"
 #include "PAC_err.h"
+#include "lua_string.h"
 #endif
 
 #ifdef PAC
@@ -43,9 +44,11 @@ int simple_error::save_as_Lua_str( char* str )
 
         res += fmt::format_to_n( str + res, MAX_COPY_SIZE, "{{\n" ).size;
 
+        // Кавычка в одном описании лишает сервер всех тревог контроллера.
         res += fmt::format_to_n( str + res, MAX_COPY_SIZE,
             "description=\"{} - {}\",\n", simple_error_owner->get_name(),
-            simple_error_owner->get_error_description() )
+            escape_lua_string(
+                simple_error_owner->get_error_description(), '"' ) )
                    .size;
         res += fmt::format_to_n( str + res, MAX_COPY_SIZE, "priority={},\n",
             static_cast<int>( ALARM_CLASS_PRIORITY::P_ALARM ) )
@@ -246,8 +249,10 @@ int tech_obj_error::save_as_Lua_str( char* str )
         {
         res += sprintf( str + res, "\t%s\n", "{" );
 
+        // Сообщение содержит имя операции из проекта.
         res += sprintf( str + res, "\tdescription=\"%s\",\n",
-            tech_dev->get_errors()[ i ]->msg );
+            escape_lua_string( tech_dev->get_errors()[ i ]->msg, '"' )
+                .c_str() );
         res += sprintf( str + res, "\tgroup=\"%s\",\n",
             get_group( tech_dev->get_errors()[ i ]->type ) );
 

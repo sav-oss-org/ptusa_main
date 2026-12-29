@@ -7,6 +7,7 @@
 #include "fmt/format.h"
 
 #include "PAC_err.h"
+#include "lua_string.h"
 
 auto_smart_ptr<ParamsRecipeManager> ParamsRecipeManager::sInstance = nullptr;
 
@@ -42,23 +43,24 @@ int ParamsRecipeManager::save_device( char* buff ) const
         size += (int)fmt::format_to_n( buff + size, MAX_COPY_SIZE,
             "\n\t\t\tNMR={},", rm->getRecStorage()->getActiveRecipe() )
                     .size;
-        size += (int)fmt::format_to_n( buff + size, MAX_COPY_SIZE,
-            "\n\t\t\tNAME='{}',", activeRecipe.name )
-                    .size;
+        // Списки рецептов могут быть длиннее MAX_COPY_SIZE, поэтому копируются
+        // без ограничения: усечение оставляет в буфере старые данные.
+        const auto add_text =
+            [ & ]( const std::string& tag, const std::string& text )
+        {
+            const auto end = fmt::format_to( buff + size, "\n\t\t\t{}='{}',",
+                tag, escape_lua_string( text, '\'' ) );
+            size = static_cast<int>( end - buff );
+        };
 
-        size += (int)fmt::format_to_n(
-            buff + size, MAX_COPY_SIZE, "\n\t\t\tLIST='{}',", rm->recipeList )
-                    .size;
-
+        add_text( "NAME", activeRecipe.name );
+        add_text( "LIST", rm->recipeList );
         for ( unsigned int recListIdx = 0; recListIdx < rm->recipeLists.size();
             recListIdx++ )
             {
-            size += (int)fmt::format_to_n( buff + size, MAX_COPY_SIZE,
-                "\n\t\t\tLIST{}='{}',", recListIdx + 1,
-                rm->recipeLists[ recListIdx ] )
-                        .size;
+            add_text( "LIST" + std::to_string( recListIdx + 1 ),
+                rm->recipeLists[ recListIdx ] );
             }
-
         size += (int)fmt::format_to_n(
             buff + size, MAX_COPY_SIZE, "\n\t\t\tPAR=\n\t\t\t{{\n\t\t\t" )
                     .size;

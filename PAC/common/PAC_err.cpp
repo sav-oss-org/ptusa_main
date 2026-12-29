@@ -8,6 +8,7 @@
 #include <algorithm>
 
 #include "log.h"
+#include "lua_string.h"
 
 #ifdef WIN_OS
 extern const char* WSA_Last_Err_Decode();
@@ -145,9 +146,12 @@ int PAC_critical_errors_manager::save_as_Lua_str( char* str, u_int_2& id )
 
             res += fmt::format_to_n( str + res, MAX_COPY_SIZE,
                 "\tdescription = \"{}\",\n",
-                get_alarm_descr( static_cast<ALARM_CLASS>( err.err_class ),
-                    static_cast<ALARM_SUBCLASS>( err.err_sub_class ), err.param,
-                    true ) )
+                // В описание входят имена узла и контроллера.
+                escape_lua_string(
+                    get_alarm_descr( static_cast<ALARM_CLASS>( err.err_class ),
+                        static_cast<ALARM_SUBCLASS>( err.err_sub_class ),
+                        err.param, true ),
+                    '"' ) )
                        .size;
 
             res += fmt::format_to_n(

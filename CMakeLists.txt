@@ -840,6 +840,7 @@ set(TCP_SOCKET_LOCKED_FILTER
     "tcp_communicator_linux_restart.*"
     "tcp_communicator.evaluate"
     "tcp_communicator.recvtimeout"
+    "lua_string.PAC_name_with_quote"
     "device_communicator.write_devices_states_service"
     "pp_mode_alarm.pp_mode_activation_deactivation"
     "pp_mode_alarm.cfg_bus_error_activation_deactivation"

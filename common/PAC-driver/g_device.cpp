@@ -9,6 +9,7 @@
 #include "g_errors.h"
 
 #include "lua_manager.h"
+#include "lua_string.h"
 #include "tech_def.h"
 #include "params_recipe_manager.h"
 
@@ -54,11 +55,15 @@ long device_communicator::write_devices_states_service(
     switch ( data[ 0 ] )
         {
         case CMD_GET_INFO_ON_CONNECT:
+            // Имя контроллера задается в проекте. Кавычка в нем сделала бы
+            // некорректным первый же ответ, и сервер не смог бы его разобрать.
             answer_size = sprintf( (char*)outdata,
                 "protocol_version = %d; PAC_name = \"%s\"; is_reset_params = %d;"
                 "params_CRC=%d;\n",
                 G_CURRENT_PROTOCOL_VERSION,
-                tcp_communicator::get_instance()->get_host_name_rus(),
+                escape_lua_string(
+                    tcp_communicator::get_instance()->get_host_name_rus(), '"' )
+                    .c_str(),
                 params_manager::get_instance()
                     ->par[ 0 ][ params_manager::P_IS_RESET_PARAMS ],
                 params_manager::get_instance()->solve_CRC() );

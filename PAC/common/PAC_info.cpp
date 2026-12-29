@@ -12,6 +12,7 @@
 #include "device/manager.h"
 
 #include "OPCUAServer.h"
+#include "lua_string.h"
 
 
 extern bool G_NO_IO_NODES;
@@ -184,8 +185,9 @@ int PAC_info::save_device( char* buff ) const
 
     size +=
         fmt::format_to_n( buff + size, MAX_COPY_SIZE, "\tCMD={},\n", cmd ).size;
-    size += fmt::format_to_n(
-        buff + size, MAX_COPY_SIZE, "\tCMD_ANSWER=\"{}\",\n", cmd_answer )
+    // Текст ошибки скрипта содержит имя файла в кавычках.
+    size += fmt::format_to_n( buff + size, MAX_COPY_SIZE,
+        "\tCMD_ANSWER=\"{}\",\n", escape_lua_string( cmd_answer, '"' ) )
                 .size;
 
     size += fmt::format_to_n( buff + size, MAX_COPY_SIZE, "\tVERSION=\"{}\",\n",
