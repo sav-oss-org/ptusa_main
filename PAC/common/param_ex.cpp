@@ -329,6 +329,11 @@ int params_manager::evaluate()
     return 1;
     }
 //-----------------------------------------------------------------------------
+int params_manager::save_changes()
+    {
+    return is_changed ? save_params() : 0;
+    }
+//-----------------------------------------------------------------------------
 int params_manager::save_params_as_Lua_str( char* str )
     {
     int res = 0;

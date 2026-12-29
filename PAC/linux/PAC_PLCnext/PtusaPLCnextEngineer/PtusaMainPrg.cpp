@@ -88,6 +88,8 @@ namespace PtusaPLCnextEngineer
             main_cycle();
             }
 
+        params_manager::get_instance()->save_changes();
+
         G_OPCUA_SERVER.shutdown();
         }
 
