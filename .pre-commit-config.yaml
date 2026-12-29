@@ -11,6 +11,18 @@ repos:
       - id: trailing-whitespace
       - id: end-of-file-fixer
       - id: check-yaml
+  # C++ formatting policy (docs/style.md, .clang-format): the hook
+  # runs the pinned clang-format 23.1.5 in place on staged sources;
+  # a rewritten file fails the commit, so review the diff and
+  # re-stage. The generated toluapp source and the vendored toloa++
+  # package stay out, as in the .clang-format header and the
+  # format-check workflow.
+  - repo: https://github.com/pre-commit/mirrors-clang-format
+    rev: v23.1.5
+    hooks:
+      - id: clang-format
+        types_or: [c, c++]
+        exclude: 'PAC_dev_lua\.cpp|toloa\+\+/'
   # Same policy as CI, applied before the commit exists.
   # https://commit-check.com/
   - repo: https://github.com/commit-check/commit-check
