@@ -1,0 +1,36 @@
+# Gate for the C++ formatting policy: the tree must stay clean for
+# the pinned clang-format (.clang-format and docs/style.md are the
+# source of truth). The generated toluapp source and the vendored
+# toloa++ package are excluded, matching the pre-commit hook and
+# the .clang-format header.
+name: 'Format check'
+
+on:
+  pull_request:
+    branches: ["master"]
+
+permissions:
+  contents: read
+
+jobs:
+  clang-format:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 'Checkout repository'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 'Set up Python'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: 'Install the pinned clang-format'
+        run: 'pip install --only-binary :all: clang-format==23.1.5'
+
+      - name: 'Check the formatting'
+        run: >-
+          git ls-files '*.c' '*.cc' '*.cpp' '*.cxx' '*.h' '*.hh' '*.hpp'
+          | grep -vF -e 'PAC_dev_lua.cpp' -e 'toloa++/'
+          | xargs clang-format --dry-run -Werror
