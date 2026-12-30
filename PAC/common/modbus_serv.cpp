@@ -20,9 +20,9 @@ namespace
     /// положений (`V_STOP`), не считается открытым. Для остальных
     /// устройств отрицательное состояние (код ошибки) считается
     /// выключенным состоянием.
-    int get_coil_state( const device* dev )
+    int get_coil_state( const device& dev )
         {
-        if ( const auto* v = dynamic_cast<const valve*>( dev ) )
+        if ( const auto* v = dynamic_cast<const valve*>( &dev ) )
             {
             switch ( v->get_valve_state() )
                 {
@@ -36,7 +36,7 @@ namespace
                 }
             }
 
-        return dev->get_state() > 0 ? 1 : 0;
+        return dev.get_state() > 0 ? 1 : 0;
         }
     }
 
@@ -112,7 +112,7 @@ long ModbusServ::ModbusService(
                         case C_LINE9VALVES:
                             ForceBit( i, &outdata[ 3 ],
                                 get_coil_state(
-                                    get_device( coilgroup, objnumber ) ) );
+                                    *get_device( coilgroup, objnumber ) ) );
                             break;
                         case C_LS:
                             ForceBit( i, &outdata[ 3 ],

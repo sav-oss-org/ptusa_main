@@ -1,11 +1,49 @@
 #include "modbus_serv_tests.h"
 #include "lua_manager.h"
+#include "PAC_info.h"
 
 extern int isMsa;
 void InitCipDevices();
 
+namespace
+    {
+    /// Очищает реестр линий до и после теста и восстанавливает
+    /// исходное значение `isMsa`.
+    ///
+    /// Метод `initline()` регистрирует линию в реестре и устанавливает
+    /// `isMsa = 1`, а деструктор линии реестр не очищает. Объект класса
+    /// нужно создавать до создания линии.
+    class cip_line_registry_guard
+        {
+        public:
+            cip_line_registry_guard()
+                {
+                reset();
+                }
+
+            ~cip_line_registry_guard()
+                {
+                reset();
+                isMsa = prev_is_msa;
+                }
+
+        private:
+            static void reset()
+                {
+                for ( auto*& line : cipline_tech_object::Mdls )
+                    {
+                    line = nullptr;
+                    }
+                cipline_tech_object::MdlsCNT = 0;
+                }
+
+            const int prev_is_msa{ isMsa };
+        };
+    }
+
 TEST( ModbusServ, ModbusService )
     {
+    cip_line_registry_guard lines_guard;
     auto L = lua_open();
     G_LUA_MANAGER->set_Lua( L );
     const auto BUFSIZE = 100;
@@ -113,12 +151,10 @@ namespace
 
 TEST( ModbusServ, ModbusService_msa_read_coils_device_state )
     {
+    cip_line_registry_guard lines_guard;
     auto L = lua_open();
     G_LUA_MANAGER->set_Lua( L );
 
-    // Метод initline() устанавливает isMsa = 1, поэтому исходное значение
-    // сохраняется до инициализации линии.
-    const auto prev_is_msa = isMsa;
     cipline_tech_object cip1( "CIP1", 1, 1, "CIP1", 1, 1, 200, 200, 200, 200 );
     InitCipDevices();
     cip1.initline();
@@ -137,10 +173,9 @@ TEST( ModbusServ, ModbusService_msa_read_coils_device_state )
     v2->direct_set_state( valve::V_LOWER_SEAT );
     EXPECT_EQ( 0b11, msa_read_coils( C_V, V_START, 2 ) );
 
-    // Коды «закрыт вручную» и «закрыт, ошибка обратной связи» не являются
-    // открытым положением клапана.
-    v1->direct_set_state( valve::VX_OFF_FB_OK_MANUAL );
-    v2->direct_set_state( valve::VX_OFF_FB_ERR );
+    // Коды ошибок обратной связи не являются открытым положением клапана.
+    v1->direct_set_state( valve::VX_OFF_FB_ERR );
+    v2->direct_set_state( valve::VX_OFF_FB_ERR_MANUAL );
     EXPECT_EQ( 0b00, msa_read_coils( C_V, V_START, 2 ) );
 
     // Код ошибки IO-Link (-100) не является открытым положением клапана.
@@ -151,6 +186,20 @@ TEST( ModbusServ, ModbusService_msa_read_coils_device_state )
     // Клапан, остановленный вне конечных положений, не считается открытым.
     v1->direct_set_state( valve::V_STOP );
     EXPECT_EQ( 0b10, msa_read_coils( C_V, V_START, 2 ) );
+
+    // Вне режима эмуляции расширенное состояние клапана в ручном режиме
+    // отличается от положения клапана. Ответ содержит положение клапана.
+    G_PAC_INFO()->emulation_off();
+    v1->direct_set_state( valve::V_ON );
+    v2->direct_set_state( valve::V_OFF );
+    v1->set_cmd( "M", 0, 1 );
+    v2->set_cmd( "M", 0, 1 );
+    EXPECT_EQ( valve::VX_ON_FB_OK_MANUAL, v1->get_state() );
+    EXPECT_EQ( valve::VX_OFF_FB_OK_MANUAL, v2->get_state() );
+    EXPECT_EQ( 0b01, msa_read_coils( C_V, V_START, 2 ) );
+    v1->set_cmd( "M", 0, 0 );
+    v2->set_cmd( "M", 0, 0 );
+    G_PAC_INFO()->emulation_on();
 
     // Насос подачи линии 1: адрес 103 соответствует LINE1M1.
     const u_int NP_ADDRESS{ 103 };
@@ -171,10 +220,16 @@ TEST( ModbusServ, ModbusService_msa_read_coils_device_state )
     const u_int NS_ADDRESS{ 1 };
     auto ns = V( "V101" );
 
-    ns->direct_set_state( valve::VX_OFF_FB_OK_MANUAL );
+    G_PAC_INFO()->emulation_off();
+    ns->set_cmd( "M", 0, 1 );
+    ns->direct_set_state( valve::V_OFF );
+    EXPECT_EQ( valve::VX_OFF_FB_OK_MANUAL, ns->get_state() );
     EXPECT_EQ( 0, msa_read_coils( C_N, NS_ADDRESS, 1 ) );
     ns->direct_set_state( valve::V_ON );
+    EXPECT_EQ( valve::VX_ON_FB_OK_MANUAL, ns->get_state() );
     EXPECT_EQ( 1, msa_read_coils( C_N, NS_ADDRESS, 1 ) );
+    ns->set_cmd( "M", 0, 0 );
+    G_PAC_INFO()->emulation_on();
 
     // Возвратный насос линии 1: адрес 100 + RETPUMP_STATE.
     const u_int RET_ADDRESS{ 100 + RETPUMP_STATE };
@@ -186,6 +241,5 @@ TEST( ModbusServ, ModbusService_msa_read_coils_device_state )
     np->direct_set_state( 1 );
     EXPECT_EQ( 1, msa_read_coils( C_MSA_CONTROL, RET_ADDRESS, 1 ) );
 
-    isMsa = prev_is_msa;
     G_LUA_MANAGER->free_Lua();
     }
