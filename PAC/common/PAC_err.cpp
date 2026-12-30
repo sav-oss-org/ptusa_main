@@ -185,7 +185,12 @@ bool PAC_critical_errors_manager::is_any_critical_error() const
     {
     return std::any_of( std::begin( errors ), std::end( errors ),
         []( const critical_error& err )
-        { return err.priority == ALARM_CLASS_PRIORITY::P_ERR_CONNECTION; } );
+        {
+            // Узел, отключенный для обслуживания, - не авария: связь с ним не
+            // ожидается, и тревоги остальных устройств скрывать нельзя.
+            return err.priority == ALARM_CLASS_PRIORITY::P_ERR_CONNECTION &&
+                   err.err_class != AC_SERVICE;
+        } );
     }
 //-----------------------------------------------------------------------------
 PAC_critical_errors_manager* PAC_critical_errors_manager::get_instance()
