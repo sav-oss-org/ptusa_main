@@ -15,3 +15,14 @@
 ///
 /// @return - текст, который можно поместить между кавычками @p quote.
 std::string escape_lua_string( std::string_view text, char quote );
+
+/// @brief Проверка текста на необходимость экранирования для литерала Lua.
+///
+/// Проверяются те же символы, что экранирует escape_lua_string(): кавычка
+/// @p quote, обратный слеш, перевод строки, возврат каретки и нулевой байт.
+///
+/// @param text - исходный текст.
+/// @param quote - кавычка, в которую заключен литерал.
+///
+/// @return - true, если экранирование требуется.
+bool needs_lua_escaping( std::string_view text, char quote );

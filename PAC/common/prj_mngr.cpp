@@ -17,9 +17,11 @@
 #include "device/manager.h"
 #include "param_ex.h"
 #include "params_recipe_manager.h"
+#include "tcp_cmctr.h"
 #include "OPCUAServer.h"
 
 #include "lua_manager.h"
+#include "lua_string.h"
 
 #include "tech_def.h"
 
@@ -310,6 +312,61 @@ void project_manager::log_opc_mode() const
         case OPC_MODE::UNDEFINED:
             break;
         }
+    }
+//-----------------------------------------------------------------------------
+int project_manager::check_names_for_escaping()
+    {
+    int flagged = 0;
+
+    const auto check =
+        [ & ]( const char* label, std::string_view text, char quote )
+    {
+        if ( needs_lua_escaping( text, quote ) )
+            {
+            const std::string message_text = std::string( text );
+            G_LOG->warning(
+                "%s '%s' содержит символ, требующий экранирования, - "
+                "в ответе серверу текст будет экранирован автоматически.",
+                label, message_text.c_str() );
+            flagged++;
+            }
+    };
+
+    // Имя PAC задаётся в проекте и попадает в первый же ответ серверу.
+    // Экземпляр communicator появляется после инициализации Lua,
+    // в тестах его может не быть.
+    auto* communicator = G_CMMCTR;
+    if ( communicator != nullptr )
+        {
+        check( "Имя PAC", communicator->get_host_name_rus(), '"' );
+        }
+
+    // Имена рецептов и отдельные списки рецептов.
+    auto* recipe_manager = G_PARAMS_RECIPE_MANAGER();
+    for ( auto* pack : recipe_manager->recPacks )
+        {
+        for ( const auto& recipe : pack->recipes )
+            {
+            check( "Рецепт", recipe.name, '\'' );
+            }
+        }
+    for ( auto* adapter : recipe_manager->recAdapters )
+        {
+        for ( const auto& list : adapter->recipeLists )
+            {
+            check( "Список рецептов", list, '\'' );
+            }
+        }
+
+    // Имена технологических объектов: номера машин и т.п.
+    auto* tech_manager = G_TECH_OBJECT_MNGR();
+    for ( u_int i = 0; i < tech_manager->get_count(); i++ )
+        {
+        flagged +=
+            tech_manager->get_tech_objects( i )->check_names_for_escaping();
+        }
+
+    return flagged;
     }
 //-----------------------------------------------------------------------------
 int project_manager::apply_opc_mode( bool show_msg /* = true */ ) const

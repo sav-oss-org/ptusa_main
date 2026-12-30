@@ -38,3 +38,17 @@ std::string escape_lua_string( std::string_view text, char quote )
     return result;
     }
 //-----------------------------------------------------------------------------
+bool needs_lua_escaping( std::string_view text, char quote )
+    {
+    for ( const char symbol : text )
+        {
+        if ( symbol == quote || symbol == '\\' || symbol == '\n' ||
+             symbol == '\r' || symbol == '\0' )
+            {
+            return true;
+            }
+        }
+
+    return false;
+    }
+//-----------------------------------------------------------------------------

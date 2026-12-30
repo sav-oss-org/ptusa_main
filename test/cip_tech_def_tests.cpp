@@ -1921,3 +1921,16 @@ TEST( cipline_tech_object, recipe_reset_idle_clears_line_params )
     G_LUA_MANAGER->free_Lua();
     ClearCipDevices();
     }
+
+TEST_F( cipline_tech_object_test, check_names_for_escaping )
+    {
+    // An operator-entered car number with a quote must be flagged.
+    strcpy( cip1.ncar1, "Car '1'" );
+
+    testing::internal::CaptureStdout();
+    const int flagged = cip1.check_names_for_escaping();
+    const std::string output = testing::internal::GetCapturedStdout();
+
+    EXPECT_GE( flagged, 1 );
+    EXPECT_TRUE( output.find( "Car '1'" ) != std::string::npos );
+    }

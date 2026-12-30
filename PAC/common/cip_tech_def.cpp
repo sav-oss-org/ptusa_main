@@ -449,6 +449,55 @@ cipline_tech_object::~cipline_tech_object()
     ncar4_buf = nullptr;
     }
 
+int cipline_tech_object::check_names_for_escaping() const
+    {
+    int flagged = 0;
+
+    const auto check = [ & ]( const char* label, const char* text )
+    {
+        if ( text != nullptr && needs_lua_escaping( text, '\'' ) )
+            {
+            G_LOG->warning(
+                "%s '%s' содержит символ, требующий экранирования, - "
+                "в ответе серверу текст будет экранирован автоматически.",
+                label, text );
+            flagged++;
+            }
+    };
+
+    // Номера машин и имена моющих средств вводит оператор.
+    check( "Номер машины", ncar1 );
+    check( "Номер машины", ncar2 );
+    check( "Номер машины", ncar3 );
+    check( "Номер машины", ncar4 );
+
+    if ( lineRecipes != nullptr )
+        {
+        check( "Список рецептов линии", lineRecipes->recipeList );
+        }
+
+    // Имена моющих средств общие для всех линий - проверяем один раз.
+    if ( nmr == FIRST_CIPLINE_OBJECT_NUMBER )
+        {
+        check( "Моющее средство", causticName );
+        check( "Моющее средство", acidName );
+
+        if ( causticRecipes != nullptr )
+            {
+            check( "Список рецептов моющего средства",
+                causticRecipes->recipeList );
+            }
+
+        if ( acidRecipes != nullptr )
+            {
+            check(
+                "Список рецептов моющего средства", acidRecipes->recipeList );
+            }
+        }
+
+    return flagged;
+    }
+
 int cipline_tech_object::save_device( char* buff ) const
     {
     int i;

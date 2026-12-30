@@ -241,3 +241,27 @@ TEST( lua_string, PAC_name_with_quote )
     manager->reset_all_error();
     tcp_communicator::clear_instance();
     }
+
+TEST( lua_string, needs_lua_escaping )
+    {
+    // Clean text needs no escaping, empty text never does.
+    EXPECT_FALSE( needs_lua_escaping( "Recipe 123", '"' ) );
+    EXPECT_FALSE( needs_lua_escaping( "", '"' ) );
+
+    // The quote that wraps the literal must be escaped.
+    EXPECT_TRUE( needs_lua_escaping( "Tank \"A\"", '"' ) );
+
+    // A different quote character does not end the literal.
+    EXPECT_FALSE( needs_lua_escaping( "Tank 'A'", '"' ) );
+
+    EXPECT_TRUE( needs_lua_escaping( "back\\slash", '"' ) );
+    EXPECT_TRUE( needs_lua_escaping( "line1\nline2", '"' ) );
+    EXPECT_TRUE( needs_lua_escaping( "cr\r", '"' ) );
+
+    // A NUL byte needs an explicit length in string_view.
+    EXPECT_TRUE( needs_lua_escaping( std::string_view( "nul\0x", 5 ), '"' ) );
+
+    // The quote parameter selects the wrapping quote character.
+    EXPECT_TRUE( needs_lua_escaping( "It's here", '\'' ) );
+    EXPECT_FALSE( needs_lua_escaping( "It's here", '"' ) );
+    }
