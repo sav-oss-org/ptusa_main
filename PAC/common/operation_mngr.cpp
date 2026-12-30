@@ -702,6 +702,18 @@ int action::check_devices( char* err_description, int size ) const
                         }
                     }
                 }
+
+            // Буфер заполнен. Отрицательный размер для format_to_n() - это
+            // огромный предел, поэтому остальные устройства пропускаются.
+            if ( free_size < 0 )
+                {
+                break;
+                }
+            }
+
+        if ( free_size < 0 )
+            {
+            break;
             }
         }
 
