@@ -1,4 +1,7 @@
 #include "base.h"
+
+#include <cmath>
+
 #include "PAC_info.h"
 
 #include "fmt/format.h"
@@ -290,6 +293,9 @@ int device::save_device( char* buff ) const
          type != DT_DI && type != DT_DO )
         {
         auto val = get_value();
+        // Текст "-nan" или "-inf" в ответе - ошибка Lua на стороне сервера,
+        // из-за которой не обновляются все теги контроллера.
+        if ( !std::isfinite( val ) ) val = .0f;
         double tmp;
         int precision = modf( val, &tmp ) == 0 ? 0 : 2;
         res += fmt::format_to_n(

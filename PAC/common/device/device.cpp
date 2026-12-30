@@ -3421,7 +3421,9 @@ float level_e_iolink::get_value() const
         }
     else
         {
-        return v / get_par( P_MAX_P, start_param_idx ) * 100;
+        // Незаданный диапазон датчика не должен приводить к делению на ноль.
+        const auto max_p = get_par( P_MAX_P, start_param_idx );
+        return max_p > 0 ? v / max_p * 100 : 0;
         }
     }
 //-----------------------------------------------------------------------------
