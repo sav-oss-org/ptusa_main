@@ -6,7 +6,7 @@
 ///
 
 #include <stdlib.h>
-#include <signal.h>
+#include <csignal>
 #include <fcntl.h>
 #include <codecvt>
 
@@ -44,7 +44,9 @@ bool G_NO_IO_NODES = false; // В Linux по умолчанию обмен вк�
 
 bool G_READ_ONLY_IO_NODES = false;
 
-int running = 1;
+// Переменную меняет обработчик сигнала, а читает главный цикл. Без volatile
+// компилятор может не заметить этого изменения.
+volatile std::sig_atomic_t running = 1;
 static void stopHandler( int sig )
     {
     running = 0;
@@ -77,12 +79,11 @@ int main( int argc, const char* argv[] )
     const char** argv_utf8 = argv;
 #endif
 
+    // Для SIGSEGV, SIGFPE, SIGILL и SIGABRT остается действие по умолчанию.
+    // Возврат из обработчика этих сигналов повторяет сбойную инструкцию, и
+    // программа зависает в ней, вместо того чтобы система ее перезапустила.
     signal( SIGINT, stopHandler );
     signal( SIGTERM, stopHandler );
-    signal( SIGABRT, stopHandler );
-    signal( SIGFPE, stopHandler );
-    signal( SIGILL, stopHandler );
-    signal( SIGSEGV, stopHandler );
 
     //-Работа с параметрами командной строки.
     int res = G_PROJECT_MANAGER->proc_main_params( argc, argv_utf8 );
