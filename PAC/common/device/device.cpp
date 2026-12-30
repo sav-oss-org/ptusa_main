@@ -2502,12 +2502,12 @@ void wages_pxc_axl::evaluate_io()
 
 void wages_pxc_axl::tare()
     {
-    set_par( static_cast<int>( CONSTANTS::P_CZ ), 0, -w );
+    save_par( static_cast<int>( CONSTANTS::P_CZ ), 0, -w );
     }
 
 void wages_pxc_axl::reset_tare()
     {
-    set_par( static_cast<int>( CONSTANTS::P_CZ ), 0, 0 );
+    save_par( static_cast<int>( CONSTANTS::P_CZ ), 0, 0 );
     }
 
 float wages_pxc_axl::get_value() const
@@ -2553,7 +2553,7 @@ wages::wages( const char* dev_name ) :
 //-----------------------------------------------------------------------------
 void wages::tare()
     {
-    set_par( P_CZ, 0, -weight );
+    save_par( P_CZ, 0, -weight );
     return;
     }
 //-----------------------------------------------------------------------------

@@ -22,11 +22,19 @@ auto_smart_ptr< PAC_info > PAC_info::instance;///< Экземпляр класс
 //-----------------------------------------------------------------------------
 void PAC_info::eval()
     {
+    // Режим сохраняется в параметрах, а время его включения - нет. После
+    // перезапуска отсчёт начинается заново, иначе ограничения останутся
+    // отключенными навсегда.
+    if ( par[ P_RESTRICTIONS_MODE ] == 2 && !restrictions_set_to_off_time )
+        {
+        restrictions_set_to_off_time = get_millisec();
+        }
+
     if ( restrictions_set_to_off_time &&
          get_delta_millisec( restrictions_set_to_off_time ) >
              par[ P_RESTRICTIONS_MANUAL_TIME ] )
         {
-        par[ P_RESTRICTIONS_MODE ] = 0;
+        par.save( P_RESTRICTIONS_MODE, 0 );
         restrictions_set_to_off_time = 0;
         }
 
