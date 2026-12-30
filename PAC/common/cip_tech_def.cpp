@@ -2607,16 +2607,8 @@ int cipline_tech_object::_InitStep( int step_to_init, int not_first_call )
 
     int cleanrinsingto = clean_water_rinsing_return;
 
-    if ( isWaterTankDisabled() )
-        {
-        tank_w_dest = KANAL;
-        tank_w_src = WATER;
-        pr_media = WATER;
-        if ( cleanrinsingto == TANK_W )
-            {
-            cleanrinsingto = KANAL;
-            }
-        }
+    applyTankDisabledRouting(
+        tank_w_dest, tank_w_src, pr_media, cleanrinsingto );
 
     switch ( step_to_init )
         {
@@ -3261,16 +3253,8 @@ int cipline_tech_object::_DoStep( int step_to_do )
     int tank_w_dest = TANK_W;
     int tank_w_src = TANK_W;
 
-    if ( isWaterTankDisabled() )
-        {
-        tank_w_dest = KANAL;
-        tank_w_src = WATER;
-        pr_media = WATER;
-        if ( cleanrinsingto == TANK_W )
-            {
-            cleanrinsingto = KANAL;
-            }
-        }
+    applyTankDisabledRouting(
+        tank_w_dest, tank_w_src, pr_media, cleanrinsingto );
 
     switch ( step_to_do )
         {
@@ -8415,6 +8399,22 @@ bool cipline_tech_object::isWaterTankDisabled() const
     {
     return 1 == dont_use_water_tank ||
            ( rt_par_float[ P_DONT_USE_WATER_TANK ] == 1 );
+    }
+
+void cipline_tech_object::applyTankDisabledRouting(
+    int& tank_w_dest, int& tank_w_src, int& pr_media, int& cleanrinsingto )
+    {
+    if ( !isWaterTankDisabled() )
+        {
+        return;
+        }
+    tank_w_dest = KANAL;
+    tank_w_src = WATER;
+    pr_media = WATER;
+    if ( cleanrinsingto == TANK_W )
+        {
+        cleanrinsingto = KANAL;
+        }
     }
 
 bool cipline_tech_object::waterTankIsEmpty()
