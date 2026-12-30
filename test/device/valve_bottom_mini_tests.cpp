@@ -65,6 +65,11 @@ namespace
 
 TEST_F( bottom_valve, mini_valve_is_closed_after_manual_off )
     {
+    // Manual ST off: the main valve switches off at once, the mini valve
+    // only after MINI_OFF_DELAY. A manually switched valve never enters
+    // the switching-off queue, so the delayed mini close is driven by
+    // evaluate_io(). Guards the regression where a manual off left the
+    // mini valve open forever.
     v1.set_cmd( "ST", 0, 1 );
     EXPECT_TRUE( is_main_on() );
     EXPECT_TRUE( is_mini_on() );
@@ -79,6 +84,10 @@ TEST_F( bottom_valve, mini_valve_is_closed_after_manual_off )
 
 TEST_F( bottom_valve, mini_valve_is_closed_after_off )
     {
+    // Queued off(): the main valve closes after OFF_DELAY, then the mini
+    // valve after MINI_OFF_DELAY. Guards the regression where the valve
+    // left the queue as soon as is_closing_mini was still 0, before the
+    // delayed close had even started.
     v1.on();
     v1.off();
     wait( OFF_DELAY + 200 );
@@ -96,6 +105,9 @@ TEST_F( bottom_valve, stays_on_when_switched_on_during_closing )
     wait( OFF_DELAY + 200 );
     ASSERT_FALSE( is_main_on() );
 
+    // Re-on() during the pending mini close cancels it: direct_on()
+    // clears is_closing_mini, so the valve stays on instead of being
+    // switched off by the stale delayed close.
     v1.on();
     wait( 2 * MINI_OFF_DELAY );
     EXPECT_TRUE( is_main_on() );
