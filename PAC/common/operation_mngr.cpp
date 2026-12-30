@@ -179,6 +179,8 @@ int operation::start( int new_run_step )
             break;
 
         case UNPAUSING:
+            // Устройства шагов UNPAUSING отключает только finalize(). Без него
+            // они остаются включенными и в состоянии RUN.
             states[ UNPAUSING ]->finalize();
             to_run_state( new_run_step );
             break;
