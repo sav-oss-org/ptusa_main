@@ -160,7 +160,7 @@ long ModbusServ::ModbusService(
                                         ForceBit( i, &outdata[ 3 ],
                                             cipline_tech_object::Mdls[ line -
                                                                        1 ]
-                                                    ->GetRetState() > 0
+                                                        ->GetRetState() > 0
                                                 ? 1
                                                 : 0 );
                                         break;
