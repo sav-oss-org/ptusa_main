@@ -117,9 +117,19 @@ Name every linked document in the language of its content:
 
 ## Technical constraints
 
-- Line length stays <= 80 characters. Count characters, not
-  bytes: Cyrillic is 1 character for python `len`, but awk
-  counts bytes and lies.
+- Line length in source files (code, comments, documentation)
+  stays <= 80 characters. Count characters, not bytes: Cyrillic
+  is 1 character for python `len`, but awk counts bytes and
+  lies.
+- Issue bodies, pull request bodies, comments and review
+  replies are GitHub web text: write flowing paragraphs with one
+  source line per paragraph or list item and no manual line
+  breaks inside them. GitHub soft-wraps the text to the
+  reader's window and renders a single newline in a comment as a
+  real line break, so hard-wrapped prose stays broken as a
+  narrow staircase on every screen. Keep hard wrapping inside
+  code blocks and in commit messages (50-character subject,
+  72-character body).
 - Files are UTF-8; the terminal may show mojibake when echoing
   Cyrillic - verify the file, not the console.
 - Code comments may be Russian; keep them complete sentences

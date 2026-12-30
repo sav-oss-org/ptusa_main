@@ -141,8 +141,10 @@ from `CMakePresets.json`.
 
 ## Code style
 
-- Limit line length to 80 characters when possible, including
-  proposed changes.
+- Limit line length to 80 characters in source files (code,
+  comments and documentation) when possible, including proposed
+  changes. Commit messages follow the 50-character subject and
+  72-character body rule.
 - Write comments as complete sentences and end them with a
   period.
 - C++: prefer C++20 features available on the oldest CI
@@ -160,6 +162,17 @@ from `CMakePresets.json`.
 - Lua: keep Lua 5.1 compatibility; document complex automation
   sequences.
 - Follow `docs/style.md` for the detailed project style.
+
+## Prose for GitHub web text
+
+Issue bodies, pull request bodies, issue comments and review
+replies are read in the GitHub web interface, which soft-wraps
+text to the reader's window. Write them as flowing paragraphs:
+one source line per paragraph or list item, with no manual line
+breaks inside a paragraph. GitHub renders a single newline in a
+comment as a real line break, so hard-wrapped prose stays
+broken as a narrow staircase on every screen. Keep hard wrapping
+only inside code blocks and in commit messages.
 
 ## Pull request rules
 
