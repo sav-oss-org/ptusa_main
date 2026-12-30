@@ -88,10 +88,7 @@ namespace PtusaPLCnextEngineer
             main_cycle();
             }
 
-        // Изменения, которые evaluate() отложил, сохраняются до выхода.
-        params_manager::get_instance()->save_changes();
-
-        G_OPCUA_SERVER.shutdown();
+        main_shutdown();
         }
 
     }  // end of namespace PtusaPLCnextEngineer

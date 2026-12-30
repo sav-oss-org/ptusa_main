@@ -145,11 +145,7 @@ int main( int argc, const char* argv[] )
         main_cycle();
         }
 
-    // evaluate() откладывает сохранение до часа, поэтому при остановке
-    // последние изменения сохраняются сразу.
-    params_manager::get_instance()->save_changes();
-
-    G_OPCUA_SERVER.shutdown();
+    main_shutdown();
 
     //Деинициализация дополнительных устройств.
     IOT_FINAL();
