@@ -949,6 +949,9 @@ class valve_iolink_gea_tvis_a15 : public valve
                 bool HAS : 1;  // активация процедуры Setup
             };
 
+        /// @brief Управление пилотными соленоидами.
+        void set_outputs( bool y1, bool y2, bool y3 );
+
         in_data in_info{ false };
         static out_data_swapped stub_out_info;
         out_data_swapped* out_info = &stub_out_info;
