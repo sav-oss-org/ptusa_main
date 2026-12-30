@@ -5,6 +5,8 @@ using namespace ::testing;
 
 namespace
     {
+    /// Valve with real channels instead of the emulator: the tests read the
+    /// outputs that go to the solenoids.
     class bottom_valve : public ::testing::Test
         {
         protected:
@@ -14,6 +16,8 @@ namespace
                 auto& par = G_PAC_INFO()->par;
                 par[ PAC_info::P_V_OFF_DELAY_TIME ] = OFF_DELAY;
                 par[ PAC_info::P_V_BOTTOM_OFF_DELAY_TIME ] = MINI_OFF_DELAY;
+                // The queue is common for all valves, other tests may leave
+                // their valves in it.
                 valve::clear_switching_off_queue();
                 v1.init( 3, 2, 0, 0 );
                 for ( u_int i = 0; i < 3; i++ )
@@ -32,6 +36,8 @@ namespace
                 G_PAC_INFO()->emulation_on();
                 }
 
+            /// Runs the program for the given time. The order of the calls is
+            /// the same as in main_cycle().
             void wait( uint32_t time )
                 {
                 const uint32_t CYCLE = 100;

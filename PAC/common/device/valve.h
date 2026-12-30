@@ -161,6 +161,9 @@ class valve : public digital_io_device
         static std::vector< valve_DO2_DI2_bistable* > v_bistable;
 
         /// @brief Определение завершения отключения клапана с задержкой.
+        ///
+        /// Доступно наследникам: клапан с мини клапаном сначала проверяет
+        /// свою задержку, а затем общую.
         virtual bool is_switching_off_finished();
 
     private:
@@ -566,6 +569,9 @@ class valve_bottom_mix_proof : public i_mix_proof, public valve
         bool is_switching_off_finished() override;
 
         /// @brief Закрытие мини клапана после задержки.
+        ///
+        /// Вызывается в каждом цикле независимо от того, как был отключен
+        /// клапан: операцией, командой с сервера или вручную.
         void evaluate_io() override;
 
 #ifdef _MSC_VER
