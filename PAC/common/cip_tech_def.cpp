@@ -5194,9 +5194,6 @@ int cipline_tech_object::_InitOporCIP(
     V04->off();
     switch ( where )
         {
-        case KANAL:
-            switchValvesToKanal();
-            break;
         case TANK_W:
             V07->on();
             V08->off();
@@ -5222,6 +5219,9 @@ int cipline_tech_object::_InitOporCIP(
             V11->off();
             V12->off();
             z = parpar[ 0 ][ P_CZAD_S ];
+            break;
+        case KANAL:
+            switchValvesToKanal();
             break;
         }
 
@@ -5941,9 +5941,6 @@ int cipline_tech_object::_OporCIP( int where )
     c = 0;
     switch ( where )
         {
-        case KANAL:
-            switchValvesToKanal();
-            break;
         case TANK_W:
             if ( LWH->is_active() )
                 {
@@ -5971,6 +5968,9 @@ int cipline_tech_object::_OporCIP( int where )
         case TANK_S:
             c = GetConc( SHCH );
             SortRR( TANK_S );
+            break;
+        case KANAL:
+            switchValvesToKanal();
             break;
         }
     rt_par_float[ P_CONC ] = c;
