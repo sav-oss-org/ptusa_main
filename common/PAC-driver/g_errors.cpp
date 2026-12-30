@@ -85,6 +85,11 @@ void simple_error::evaluate( bool& is_new_state )
     // Проверка текущего состояния устройства.
     if ( simple_error_owner->get_state() < 0 )  // Есть ошибка.
         {
+        // Флаги общие для всех устройств: подавленная тревога не должна
+        // сбрасывать флаги, установленные тревогами других устройств.
+        const auto is_suppressed =
+            ( err_par[ P_PARAM_N ] & P_IS_SUPPRESS ) != 0;
+
         if ( auto error_id = simple_error_owner->get_error_id();
             prev_error_id != error_id )
             {
@@ -98,7 +103,7 @@ void simple_error::evaluate( bool& is_new_state )
                 break;
 
             case AS_ALARM:
-                is_any_no_ack_error = true;
+                is_any_no_ack_error = is_any_no_ack_error || !is_suppressed;
                 break;
 
             case AS_NORMAL:
@@ -106,19 +111,13 @@ void simple_error::evaluate( bool& is_new_state )
                 error_state = AS_ALARM;
                 is_new_state = true;
 
-                is_new_error = true;  //Появилась новая ошибка.
+                //Появилась новая ошибка.
+                is_new_error = is_new_error || !is_suppressed;
 
-                is_any_no_ack_error = true;
+                is_any_no_ack_error = is_any_no_ack_error || !is_suppressed;
                 break;
             }
-        is_any_error = true;
-
-        if ( err_par[ P_PARAM_N ] & P_IS_SUPPRESS )
-            {
-            is_any_error = false;
-            is_new_error = false;
-            is_any_no_ack_error = false;
-            }
+        is_any_error = is_any_error || !is_suppressed;
         }
     else  // Нет ошибки - все остальные состояния.
         {
