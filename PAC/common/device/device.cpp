@@ -4516,6 +4516,8 @@ int motor_altivar::get_state() const
         return atv->state;
         }
 
+    // При P_ON_TIME = 0 запуск не проверяется: на объектах, где параметр не
+    // задан, не должны появиться новые аварии.
     const auto on_time = get_par( static_cast<int>( CONSTANTS::P_ON_TIME ), 0 );
     return on_time > 0 && get_delta_millisec( start_switch_time ) > on_time ? -1
                                                                             : 0;

@@ -6,6 +6,8 @@ using namespace ::testing;
 
 namespace
     {
+    /// Drive that is controlled by the test: nothing answers at this address,
+    /// so its state changes only when the test writes it.
     class motor_altivar_start : public ::testing::Test
         {
         protected:
