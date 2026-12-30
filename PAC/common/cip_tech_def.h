@@ -625,6 +625,7 @@ class cipline_tech_object : public tech_object
         void addProgramToList( const char* programName, int programNmr );
         void loadProgramFromList( int selectedPrg );
         void closeLineValves() const;
+        void switchValvesToKanal();
         int isTank();
         int isLine();
         int getValvesConflict() const;
@@ -962,6 +963,11 @@ class cipline_tech_object : public tech_object
         int ForceRet( int val );
         void ResetStat();
         bool waterTankIsEmpty();
+        bool isWaterTankDisabled() const;
+        /// @brief Перенаправляет маршрутизацию линии при отключенном баке
+        /// воды: слив в KANAL, забор воды из сети вместо бака.
+        void applyTankDisabledRouting( int& tank_w_dest, int& tank_w_src,
+            int& pr_media, int& cleanrinsingto );
         ///Базовые функции. При необходимости могут вызываться из Lua. Могут быть переопределены.
         int _DoStep( int step_to_do );  //Выполнение шага, заданного параметром.
         int _GoToStep( int cur, int param );  //Переход к следующему шагу.
