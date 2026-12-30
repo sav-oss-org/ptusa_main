@@ -53,14 +53,23 @@ namespace
 
 TEST_F( stuck_gea_valve_ss, feedback_error_during_on )
     {
+    // The command is re-sent every cycle, which must not restart
+    // the feedback timer. Before P_ON_TIME expires the valve is
+    // still inside the feedback window, so get_fb_state() stays
+    // true.
     repeat_command( valve::V_ON, ON_TIME - CYCLE );
     EXPECT_TRUE( v1.get_fb_state() );
+    // Once P_ON_TIME passes without any movement, the feedback
+    // error is raised and get_fb_state() becomes false.
     repeat_command( valve::V_ON, 2 * CYCLE );
     EXPECT_FALSE( v1.get_fb_state() );
     }
 
 TEST_F( stuck_gea_valve_ds, feedback_error_during_seat_washing )
     {
+    // Seat-washing commands (upper and lower seat) share the V_ON
+    // feedback path: the timer counts from the last output change,
+    // and the error appears after P_ON_TIME without movement.
     for ( auto state : { valve::V_UPPER_SEAT, valve::V_LOWER_SEAT } )
         {
         repeat_command( state, ON_TIME - CYCLE );
