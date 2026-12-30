@@ -2432,7 +2432,11 @@ void operation_state::evaluate()
             }
         }
 
-    steps[ active_step_n ]->evaluate();
+    // Переход мог быть в шаг с нулевым временем, такой шаг не запускается.
+    if ( steps[ active_step_n ]->is_active() )
+        {
+        steps[ active_step_n ]->evaluate();
+        }
     }
 //-----------------------------------------------------------------------------
 void operation_state::finalize()
@@ -2521,8 +2525,11 @@ void operation_state::to_step( u_int new_step, uint32_t cooperative_time )
 
     if ( prev_active_step_n >= 0 )
         {
+        // Шаг с нулевым временем пропускается без init(), поэтому он не должен
+        // работать как дополнительный во время перекрытия.
+        const auto was_running = steps[ prev_active_step_n ]->is_active();
         steps[ prev_active_step_n ]->finalize();
-        if ( cooperative_time > 0 )
+        if ( cooperative_time > 0 && was_running )
             {
             on_extra_step( prev_active_step_n + 1, cooperative_time, true );
             }
