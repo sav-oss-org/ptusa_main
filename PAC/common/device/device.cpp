@@ -4516,7 +4516,19 @@ int motor_altivar::get_state() const
     {
     if ( G_PAC_INFO()->is_emulator() ) return device::get_state();
 
-    return atv->state;
+    // Привод может не сообщить об ошибке, но и не включиться.
+    if ( const auto is_started = atv->cmd == 1 || atv->cmd == 2;
+        !is_started || atv->state != 0 )
+        {
+        start_switch_time = get_millisec();
+        return atv->state;
+        }
+
+    // При P_ON_TIME = 0 запуск не проверяется: на объектах, где параметр не
+    // задан, не должны появиться новые аварии.
+    const auto on_time = get_par( static_cast<int>( CONSTANTS::P_ON_TIME ), 0 );
+    return on_time > 0 && get_delta_millisec( start_switch_time ) > on_time ? -1
+                                                                            : 0;
     }
 //-----------------------------------------------------------------------------
 void motor_altivar::direct_on()

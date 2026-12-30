@@ -1121,7 +1121,9 @@ class motor_altivar : public i_motor, public io_device
             ADDITIONAL_PARAM_COUNT,
             };
 
-        uint32_t start_switch_time{ get_millisec() };
+        /// Когда состояние привода последний раз соответствовало команде.
+        /// Обновляется при чтении состояния, поэтому mutable.
+        mutable uint32_t start_switch_time{ get_millisec() };
     };
 //-----------------------------------------------------------------------------
 /// @brief Электродвигатель, управляемый частотным преобразователем altivar с
