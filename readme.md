@@ -33,7 +33,40 @@ Windows](#using-plcnext-technology-c-toolchain-in-windows)
 General system architecture of the automated process control system (**APCS**)
 is shown below:
 
-![System architecture](./docs/readme_images/system_architecture_en.png)
+``` mermaid
+flowchart TB
+    subgraph clients["Windows, SCADA-client"]
+        direction LR
+        c1["Client #1"]
+        c2["Client #2"]
+        cmore["..."]
+    end
+
+    subgraph servers["Windows, SCADA-server"]
+        direction LR
+        srv1["Technology server #1"]
+        splc["Soft PLC:<br/>control program ptusa_main"]
+    end
+
+    subgraph controllers["Linux"]
+        ctl1["Controller #1:<br/>control program ptusa_main"]
+        ctlmore["..."]
+    end
+
+    io1["I/O bus coupler #1"]
+    io2["I/O bus coupler #2"]
+    sensors1["Sensors, actuators"]
+    sensors2["Sensors, actuators"]
+
+    c1 -- "Custom protocol (binary)<br/>(Ethernet)" --> srv1
+    c2 -- "Custom protocol (binary)<br/>(Ethernet)" --> srv1
+    srv1 -- "Custom protocol (Lua-based)<br/>(Ethernet)" --> ctl1
+    splc -- "Modbus TCP<br/>(Ethernet)" --> io2
+    ctl1 -- "Modbus TCP<br/>(Ethernet)" --> io1
+    ctl1 -- "Modbus TCP<br/>(Ethernet)" --> io2
+    io1 -- "IO-Link, DI/DO, AI/AO" --> sensors1
+    io2 -- "IO-Link, DI/DO, AI/AO" --> sensors2
+```
 
 ## Common description ##
 
@@ -41,11 +74,27 @@ Controller logic implemented by Lua-script. At runtime, control is passed
 through special Lua functions that are responsible for the various stages of
 the control program.
 
-+ The general schema of controller program work (in
-[Drakon](https://drakonhub.com) diagram language, made with
++ The general schema of controller program work (made with
 [Mermaid](https://mermaid.js.org/)):
 
-![Control program](./docs/drakon_diagram/images/control_program_en.svg)
+``` mermaid
+flowchart TD
+    start(["1 Control program"]) --> init["Initialization"]
+    init --> recv
+
+    subgraph cycle["Control cycle"]
+        recv["Receiving input data<br/>(from I/O modules,<br/>modbus devices)"]
+        exec["2 Process execution"]
+        wr["Writing output data<br/>(to output modules,<br/>modbus devices)"]
+        scada["Interaction with the technological<br/>server (SCADA-server)"]
+        stopq{"Need to terminate<br/>the program?"}
+        recv --> exec --> wr --> scada --> stopq
+    end
+
+    stopq -- "No" --> recv
+    stopq -- "Yes" --> fin["Completion"]
+    fin --> done(["End"])
+```
 
 + Execution of the technological process:
 
@@ -71,7 +120,24 @@ flowchart TD
 
 ```
 
-![Operation execution](./docs/drakon_diagram/images/operation_en.svg)
+``` mermaid
+flowchart TD
+    det["Determining the current<br/>state of the operation"]
+    start(["4 Execution of the operation"]) --> det
+    det --> stateq{"What is the<br/>current state?"}
+    stateq -- "Run" --> run["Run"]
+    stateq -- "Pause" --> pause["Pause"]
+    stateq -- "Stopped" --> stopped["Stopped"]
+    stateq -- "Idle" --> idle["Idle"]
+    run --> steps["5 Execution of the steps"]
+    pause --> steps
+    stopped --> steps
+    idle --> steps
+    steps --> userlogic["User logic"]
+    custom["Execute custom logic<br/>(Lua-function)"]
+    userlogic --> custom
+    custom --> done(["End"])
+```
 
 ``` mermaid
 %%{ init: {'theme': 'neutral'} }%%
@@ -107,11 +173,75 @@ flowchart TD
 
 + When operation is turned on (off) happens next:
 
-![Setting mode](./docs/readme_images/tech_object__set_mode_en.png)
+``` mermaid
+flowchart TD
+    start(["Work with operation"]) --> modeq{"Operation mode"}
+
+    sysdis["System check to possibility<br/>disable the operation"]
+    sysen["System check to possibility<br/>enable the operation"]
+    userdis["Custom check to possibility<br/>disable the operation"]
+    useren["Custom check to possibility<br/>enable the operation"]
+    modeq -- "[disable operation]" --> sysdis
+    modeq -- "[enable operation]" --> sysen
+
+    sysdis --> d1{"Possibility to disable<br/>the operation?"}
+    sysen --> e1{"Possibility to enable<br/>the operation?"}
+    d1 -- "[prohibited disabling<br/>operation]" --> endn(["End"])
+    e1 -- "[prohibited enabling<br/>operation]" --> endn
+    d1 -- "[possibility to disable<br/>the operation]" --> userdis
+    e1 -- "[possibility to enable<br/>the operation]" --> useren
+    userdis -- "[prohibited disabling<br/>operation]" --> endn
+    useren -- "[prohibited enabling<br/>operation]" --> endn
+
+    userdis -- "[possibility to disable<br/>the operation]" --> disable
+    disable["Disable operation"]
+    sysdisop["System disable<br/>of the operation"]
+    disable --> sysdisop
+    userdisop["Custom disable<br/>of the operation"]
+    sysdisop --> userdisop
+    userdisop --> endn
+
+    useren -- "[possibility to enable<br/>the operation]" --> sysinit
+    sysinit["System initialization<br/>of the operation"]
+    userinit["User initialization<br/>of the operation"]
+    sysinit --> userinit
+    userinit --> enable["Enable operation"]
+    enable --> endn
+```
+
+Notes:
+
++ At the mode branch, established restrictions (feedbacks
+  availability, etc) are checked; the restrictions are described
+  with the visual editor.
++ The custom checks are implemented by user with using Lua and
+  contain additional restrictions; a text editor is used to write
+  Lua code (syntax highlight, etc).
++ The custom disable is implemented by user with using Lua and
+  contains disabling (enabling) any devices, etc during the end
+  of the operation.
++ The user initialization is implemented by user with using Lua
+  and contains enabling (disabling) any devices, etc during the
+  initialization of the operation.
++ After initialization the operation will be active
+  (`tech_object:get_mode(mode)` returns 1).
 
 + During the execution of command happens next:
 
-![Execution of command](./docs/readme_images/tech_object__exec_cmd_en.png)
+``` mermaid
+flowchart TD
+    start(["Executing command"]) --> sys["System command<br/>processing"]
+    sys --> cmdq{"Allowed to execute<br/>the command?"}
+    user["Custom command<br/>processing"]
+    cmdq -- "[allowed executing command]" --> user
+    cmdq -- "[prohibited executing command]" --> endn(["End"])
+    user --> endn
+```
+
+Notes:
+
++ The custom command processing is implemented by user with using
+  Lua and contains enabling (disabling) different operations, etc.
 
 ## How to build the project ##
 
