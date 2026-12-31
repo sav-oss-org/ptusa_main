@@ -946,22 +946,54 @@ TEST( tech_object_manager, reload_object )
     old_object->set_mode( 1, operation::IDLE );
     ASSERT_TRUE( old_object->is_idle() );
 
-    //Lua-функция возвращает nil - новый объект не построен.
+    //Lua-функция возвращает nil - описание отклонено самой
+    //Lua, код -4.
     ASSERT_EQ( 0, luaL_dostring( L,
                       "function reload_tech_object( n )\n"
                       "    return nil\n"
                       "end" ) );
-    EXPECT_EQ( -3, G_TECH_OBJECT_MNGR()->reload_object( serial ) );
+    EXPECT_EQ( -4, G_TECH_OBJECT_MNGR()->reload_object( serial ) );
 
     const u_int_2 id_before = G_ERRORS_MANAGER->get_errors_id();
 
+    //Новый объект другого типа - структура не совпадает,
+    //перезагрузка отклоняется проверкой на стороне C++.
+    ASSERT_EQ( 0,
+        luaL_dostring( L,
+            "function reload_tech_object( n )\n"
+            "    OLD = tech_object( \"NEW\", 1, 2, \"NEW1\", 1, 1, 10, 10, 10, 10 )\n"
+            "    OLD:get_modes_manager():add_operation( \"Test operation\" )\n"
+            "    return OLD\n"
+            "end" ) );
+    EXPECT_EQ( -4, G_TECH_OBJECT_MNGR()->reload_object( serial ) );
+    EXPECT_EQ( old_object,
+        G_TECH_OBJECT_MNGR()->get_tech_objects( count_before - 1 ) );
+
+    //Другой размер параметров - структура не совпадает,
+    //перезагрузка отклоняется проверкой на стороне C++.
+    ASSERT_EQ( 0,
+        luaL_dostring( L,
+            "function reload_tech_object( n )\n"
+            "    OLD = tech_object( \"NEW\", 1, 1, \"NEW1\", 1, 1, 5, 10, 10, 10 )\n"
+            "    OLD:get_modes_manager():add_operation( \"Test operation\" )\n"
+            "    return OLD\n"
+            "end" ) );
+    EXPECT_EQ( -4, G_TECH_OBJECT_MNGR()->reload_object( serial ) );
+    EXPECT_EQ( old_object,
+        G_TECH_OBJECT_MNGR()->get_tech_objects( count_before - 1 ) );
+
     //Lua перестраивает обёртку и возвращает новый системный объект.
+    //Фаза 2 подтверждается reload_tech_object_commit: без него
+    //обёртка не обновляется и перезагрузка завершается ошибкой.
     ASSERT_EQ( 0,
         luaL_dostring( L,
             "function reload_tech_object( n )\n"
             "    OLD = tech_object( \"NEW\", 1, 1, \"NEW1\", 1, 1, 10, 10, 10, 10 )\n"
             "    OLD:get_modes_manager():add_operation( \"Test operation\" )\n"
             "    return OLD\n"
+            "end\n"
+            "function reload_tech_object_commit( n )\n"
+            "    return 1\n"
             "end" ) );
     EXPECT_EQ( 0, G_TECH_OBJECT_MNGR()->reload_object( serial ) );
 
@@ -992,7 +1024,13 @@ TEST( tech_object_manager, reload_object )
     //не ломает.
     G_DEVICE_CMMCTR->update_device( old_object, new_object );
 
-    //Убираем за собой обёртки ошибок, они указывают на объекты Lua.
+    //Убираем за собой объекты из менеджера и обёртки ошибок:
+    //объекты Lua уничтожит free_Lua, висящих указателей
+    //в менеджере быть не должно. За две перезагрузки в слоте
+    //остался объект, отличный от new_object, поэтому удаляем
+    //то, что менеджер содержит сейчас.
+    G_TECH_OBJECT_MNGR()->remove_tech_object(
+        G_TECH_OBJECT_MNGR()->get_tech_objects( count_before - 1 ) );
     G_ERRORS_MANAGER->clear();
     G_DEVICE_CMMCTR->clear_devices();
     G_LUA_MANAGER->free_Lua();

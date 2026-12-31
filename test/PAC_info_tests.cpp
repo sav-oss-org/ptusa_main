@@ -646,5 +646,22 @@ TEST( PAC_info, set_cmd_reload_tech_object )
     EXPECT_EQ( -3, G_PAC_INFO()->set_cmd( "CMD", 0, cmd ) );
     EXPECT_TRUE( answer_is( "Lua reload unavailable" ) );
 
+    //Новое описание отклонено самой Lua-функцией: команда
+    //возвращает -4, а в ответе токен "reload rejected".
+    ASSERT_EQ( 0, luaL_dostring( L,
+                      "function reload_tech_object( n )\n"
+                      "    return nil\n"
+                      "end" ) );
+    EXPECT_EQ( -4, G_PAC_INFO()->set_cmd( "CMD", 0, cmd ) );
+    EXPECT_TRUE( answer_is( "reload rejected" ) );
+
+    //Номер за пределами прежнего диапазона в 1000 объектов
+    //больше не игнорируется: поиск отвечает "object not found".
+    EXPECT_EQ( -1, G_PAC_INFO()->set_cmd( "CMD", 0, base + 1001 ) );
+    EXPECT_TRUE( answer_is( "object not found" ) );
+
+    //Объект удалён из менеджера: после free_Lua его обёртки
+    //уничтожатся, а в менеджере не должно повисать указателя.
+    G_TECH_OBJECT_MNGR()->remove_tech_object( obj );
     G_LUA_MANAGER->free_Lua();
     }
