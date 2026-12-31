@@ -8,6 +8,7 @@
 #include "lua_manager.h"
 
 #include "g_errors.h"
+#include "lua_string.h"
 //-----------------------------------------------------------------------------
 auto_smart_ptr< tech_object_manager > tech_object_manager::instance;
 
@@ -89,6 +90,13 @@ int tech_object::init_runtime_params()
     rt_par_float.reset_to_0();
     rt_par_uint.reset_to_0();
 
+    return 0;
+    }
+//-----------------------------------------------------------------------------
+/// @brief Проверка имён объекта на символы, требующие экранирования.
+int tech_object::check_names_for_escaping() const
+    {
+    // У базового объекта нет имён, вводимых оператором.
     return 0;
     }
 //-----------------------------------------------------------------------------
@@ -832,8 +840,10 @@ int tech_object::save_device( char* buff ) const
     //Номер последнего загруженного рецепта.
     res += sprintf( buff + res, "\tLASTRECNMR=%d,\n", lastLoadedRecipeNmr );
     //Имя последнего загруженного рецепта.
-    res += sprintf(
-        buff + res, "\tLASTRECNAME='%s',\n", lastLoadedRecipeName.c_str() );
+    // Имя вводит оператор, поэтому кавычки в нем экранируются.
+    const auto name_end = fmt::format_to( buff + res, "\tLASTRECNAME='{}',\n",
+        escape_lua_string( lastLoadedRecipeName, '\'' ) );
+    res = static_cast<int>( name_end - buff );
     res += sprintf( buff + res, "\tST=\n\t\t{\n\t\t" );
 
     for ( u_int i = 0; i < state.size(); i++ )

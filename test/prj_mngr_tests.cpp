@@ -10,6 +10,7 @@
 #include "PAC_info.h"
 #include "lua_manager.h"
 #include "dtime.h"
+#include "params_recipe_manager.h"
 
 const char* const PROGRAM_STARTED =
 #ifndef WIN_OS
@@ -827,4 +828,20 @@ TEST( project_manager, apply_opc_mode )
         ua_server_control;
 
     std::remove( "main.plua" );
+    }
+
+TEST( project_manager, check_names_for_escaping )
+    {
+    auto* recipe_manager = G_PARAMS_RECIPE_MANAGER();
+    auto* storage = recipe_manager->createRecipes( 2, 1 );
+    storage->recipes[ 0 ].name = "Good recipe";
+    storage->recipes[ 1 ].name = "Bad'recipe";
+
+    // The scan must flag the quoted recipe name; the warning text
+    // itself is covered by the cipline_tech_object test.
+    const int flagged = G_PROJECT_MANAGER->check_names_for_escaping();
+    EXPECT_GE( flagged, 1 );
+
+    delete storage;
+    recipe_manager->recPacks.clear();
     }

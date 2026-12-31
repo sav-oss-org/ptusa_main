@@ -7,6 +7,7 @@
 
 #include "cip_tech_def.h"
 #include "lua_manager.h"
+#include "lua_string.h"
 #include "utf2cp1251.h"
 
 const std::map<int, const char*> ERR_MSG = { { ERR_UNKNOWN_STEP,
@@ -448,11 +449,68 @@ cipline_tech_object::~cipline_tech_object()
     ncar4_buf = nullptr;
     }
 
+int cipline_tech_object::check_names_for_escaping() const
+    {
+    int flagged = 0;
+
+    const auto check = [ & ]( const char* label, const char* text )
+    {
+        if ( text != nullptr && needs_lua_escaping( text, '\'' ) )
+            {
+            G_LOG->warning(
+                "%s '%s' содержит символ, требующий экранирования, - "
+                "в ответе серверу текст будет экранирован автоматически.",
+                label, text );
+            flagged++;
+            }
+    };
+
+    // Номера машин и имена моющих средств вводит оператор.
+    check( "Номер машины", ncar1 );
+    check( "Номер машины", ncar2 );
+    check( "Номер машины", ncar3 );
+    check( "Номер машины", ncar4 );
+
+    if ( lineRecipes != nullptr )
+        {
+        check( "Список рецептов линии", lineRecipes->recipeList );
+        }
+
+    // Имена моющих средств общие для всех линий - проверяем один раз.
+    if ( nmr == FIRST_CIPLINE_OBJECT_NUMBER )
+        {
+        check( "Моющее средство", causticName );
+        check( "Моющее средство", acidName );
+
+        if ( causticRecipes != nullptr )
+            {
+            check( "Список рецептов моющего средства",
+                causticRecipes->recipeList );
+            }
+
+        if ( acidRecipes != nullptr )
+            {
+            check(
+                "Список рецептов моющего средства", acidRecipes->recipeList );
+            }
+        }
+
+    return flagged;
+    }
+
 int cipline_tech_object::save_device( char* buff ) const
     {
     int i;
     int answer_size = sprintf(
         buff, "t.%s = t.%s or {}\nt.%s=\n\t{\n", name_Lua, name_Lua, name_Lua );
+
+    // Имена вводит оператор, кавычка в них не должна портить весь ответ.
+    const auto add_text = [ & ]( const char* tag, const char* text )
+    {
+        const auto end = fmt::format_to( buff + answer_size, "\t{}='{}',\n",
+            tag, escape_lua_string( text, '\'' ) );
+        answer_size = static_cast<int>( end - buff );
+    };
 
     //Команда
     answer_size += sprintf( buff + answer_size, "\tCMD=%d,\n", ncmd );
@@ -464,20 +522,17 @@ int cipline_tech_object::save_device( char* buff ) const
     answer_size += sprintf( buff + answer_size, "\tOPER=%d,\n", curstep );
 
     //Загруженный рецепт
-    answer_size +=
-        sprintf( buff + answer_size, "\tLOADED_REC='%s',\n", loadedRecName );
+    add_text( "LOADED_REC", loadedRecName );
 
     //Имя рецепта для редактирования
-    answer_size += sprintf( buff + answer_size, "\tCUR_REC='%s',\n",
-        lineRecipes->currentRecipeName );
+    add_text( "CUR_REC", lineRecipes->currentRecipeName );
 
     //Номер последнего загруженного рецепта
     answer_size += sprintf(
         buff + answer_size, "\tLASTRECNMR=%d,\n", lastLoadedRecipeNmr );
 
     //Имя последнего загруженного рецепта
-    answer_size += sprintf( buff + answer_size, "\tLASTRECNAME='%s',\n",
-        lastLoadedRecipeName.c_str() );
+    add_text( "LASTRECNAME", lastLoadedRecipeName.c_str() );
 
     //Выбранная программа мойки
     answer_size +=
@@ -488,15 +543,14 @@ int cipline_tech_object::save_device( char* buff ) const
         sprintf( buff + answer_size, "\tPRG_LIST='%s',\n", programList.data() );
 
     //Список доступных объектов мойки
-    answer_size += sprintf(
-        buff + answer_size, "\tREC_LIST='%s',\n", lineRecipes->recipeList );
+    add_text( "REC_LIST", lineRecipes->recipeList );
 
     //Номер машины
-    answer_size += sprintf( buff + answer_size, "\tNCAR='%s',\n", ncar1 );
-    answer_size += sprintf( buff + answer_size, "\tNCAR1='%s',\n", ncar1 );
-    answer_size += sprintf( buff + answer_size, "\tNCAR2='%s',\n", ncar2 );
-    answer_size += sprintf( buff + answer_size, "\tNCAR3='%s',\n", ncar3 );
-    answer_size += sprintf( buff + answer_size, "\tNCAR4='%s',\n", ncar4 );
+    add_text( "NCAR", ncar1 );
+    add_text( "NCAR1", ncar1 );
+    add_text( "NCAR2", ncar2 );
+    add_text( "NCAR3", ncar3 );
+    add_text( "NCAR4", ncar4 );
     answer_size += sprintf( buff + answer_size, "\tSWITCH1=%d,\n", switch1 );
     answer_size += sprintf( buff + answer_size, "\tSWITCH2=%d,\n", switch2 );
     answer_size += sprintf( buff + answer_size, "\tSWITCH3=%d,\n", switch3 );
@@ -552,14 +606,11 @@ int cipline_tech_object::save_device( char* buff ) const
     if ( nmr == FIRST_CIPLINE_OBJECT_NUMBER )
         {
         //Список доступных щелочных растворов
-        answer_size += sprintf( buff + answer_size,
-            "\tCAUSTIC_REC_LIST='%s',\n", causticRecipes->recipeList );
+        add_text( "CAUSTIC_REC_LIST", causticRecipes->recipeList );
         answer_size += sprintf( buff + answer_size, "\tCAUSTIC_REC_NMR='%d',\n",
             causticRecipes->getCurrentRecipe() );
-        answer_size +=
-            sprintf( buff + answer_size, "\tCAUSTICNAME='%s',\n", causticName );
-        answer_size += sprintf( buff + answer_size,
-            "\tCAUSTIC_PAR_NAME='%s',\n", causticRecipes->currentRecipeName );
+        add_text( "CAUSTICNAME", causticName );
+        add_text( "CAUSTIC_PAR_NAME", causticRecipes->currentRecipeName );
         answer_size +=
             sprintf( buff + answer_size, "\tCAUSTIC_PAR = \n\t{\n\t\t" );
         for ( i = 1; i <= causticRecipes->GetParamsCount(); i++ )
@@ -570,14 +621,11 @@ int cipline_tech_object::save_device( char* buff ) const
         answer_size += sprintf( buff + answer_size, "\n\t},\n" );
 
         //Список доступных кислотных растворов
-        answer_size += sprintf( buff + answer_size, "\tACID_REC_LIST='%s',\n",
-            acidRecipes->recipeList );
+        add_text( "ACID_REC_LIST", acidRecipes->recipeList );
         answer_size += sprintf( buff + answer_size, "\tACID_REC_NMR='%d',\n",
             acidRecipes->getCurrentRecipe() );
-        answer_size +=
-            sprintf( buff + answer_size, "\tACIDNAME='%s',\n", acidName );
-        answer_size += sprintf( buff + answer_size, "\tACID_PAR_NAME='%s',\n",
-            acidRecipes->currentRecipeName );
+        add_text( "ACIDNAME", acidName );
+        add_text( "ACID_PAR_NAME", acidRecipes->currentRecipeName );
         answer_size +=
             sprintf( buff + answer_size, "\tACID_PAR = \n\t{\n\t\t" );
         for ( i = 1; i <= acidRecipes->GetParamsCount(); i++ )

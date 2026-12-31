@@ -58,6 +58,9 @@ namespace PtusaPLCnextEngineer
                 return;
                 }
 
+            //-Имена проекта с кавычками предупреждаются при старте.
+            G_PROJECT_MANAGER->check_names_for_escaping();
+
             if ( G_PAC_INFO()->par[ PAC_info::P_IS_OPC_UA_SERVER_ACTIVE ] == 1 )
                 {
                 UA_StatusCode retval = G_OPCUA_SERVER.init_all_and_start();

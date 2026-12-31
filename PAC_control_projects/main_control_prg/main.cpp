@@ -107,6 +107,9 @@ int main( int argc, const char* argv[] )
         return EXIT_FAILURE;
         }
 
+    //-Имена проекта с кавычками предупреждаются при старте.
+    G_PROJECT_MANAGER->check_names_for_escaping();
+
     G_PROJECT_MANAGER->apply_opc_mode( false );
 
 #if defined WIN_OS
