@@ -1636,6 +1636,27 @@ void tech_object_manager::add_tech_object( tech_object* new_tech_object )
 
     G_ERRORS_MANAGER->add_error( new tech_obj_error( new_tech_object ) );
     }
+//-----------------------------------------------------------------------------
+void tech_object_manager::remove_tech_object( tech_object* remove_object )
+    {
+    if ( 0 == remove_object )
+        {
+        return;
+        }
+
+    //Удаляем все вхождения: объект мог быть зарегистрирован повторно.
+    for ( auto it = tech_objects.begin(); it != tech_objects.end(); )
+        {
+        if ( *it == remove_object )
+            {
+            it = tech_objects.erase( it );
+            }
+        else
+            {
+            ++it;
+            }
+        }
+    }
 
 //-----------------------------------------------------------------------------
 int tech_object_manager::save_params_as_Lua_str( char* str )
@@ -1648,6 +1669,145 @@ int tech_object_manager::save_params_as_Lua_str( char* str )
         res += tech_objects[ i ]->save_params_as_Lua_str( str + res );
         }
     return res;
+    }
+//-----------------------------------------------------------------------------
+int tech_object_manager::reload_object( u_int serial_number )
+    {
+    //Нумерация объектов начинается с 1, поэтому нулевой номер
+    //недопустим сразу, до поиска по вектору.
+    if ( 0 == serial_number )
+        {
+        G_LOG->warning( "Reload object error - invalid object number 0." );
+        return -1;
+        }
+
+    //Поиск объекта по глобальному порядковому номеру (ключ [N] в
+    //main.objects.lua, он же суффикс имени OBJECTn).
+    tech_object* old_object = 0;
+    u_int idx = 0;
+    for ( u_int i = 0; i < tech_objects.size(); i++ )
+        {
+        if ( tech_objects[ i ]->get_serial_idx() == serial_number )
+            {
+            old_object = tech_objects[ i ];
+            idx = i;
+            break;
+            }
+        }
+
+    if ( 0 == old_object )
+        {
+        G_LOG->warning(
+            "Reload object error - object [%u] not found.", serial_number );
+        return -1;
+        }
+
+    //Перезагрузка возможна только для объекта, находящегося в простое.
+    if ( false == old_object->is_idle() )
+        {
+        G_LOG->warning(
+            "Reload object error - object [%u] is not idle.", serial_number );
+        return -2;
+        }
+
+    //Ограничения работающего объекта снимаем до вызова Lua: после
+    //подтверждения (reload_tech_object_commit) прежний объект больше не
+    //нужен, и его может уничтожить сборщик мусора Lua.
+    const int old_type{ old_object->get_object_type() };
+    const u_int old_modes_count{ old_object->get_modes_count() };
+    const u_int old_par_float_count{ old_object->par_float.get_count() };
+    const u_int old_rt_par_float_count{ old_object->rt_par_float.get_count() };
+    const u_int old_par_uint_count{ old_object->par_uint.get_count() };
+    const u_int old_rt_par_uint_count{ old_object->rt_par_uint.get_count() };
+    const int old_timers_count{ old_object->timers.get_count() };
+    const u_int old_serial{ old_object->get_serial_idx() };
+
+    //Фаза 1: построение нового объекта в Lua (см. reload_tech_object в
+    //sys/sys.objects.lua). Обёртка объекта при этом не трогается: она
+    //обновляется в фазе 2 после проверки структуры ниже.
+    const int err_before{ lua_manager::get_lua_error_count() };
+    void* new_object_ptr = G_LUA_MANAGER->user_object_exec_lua_method( "",
+        "reload_tech_object", static_cast< int >( serial_number ),
+        "int tech_object_manager::reload_object( u_int serial_number )" );
+
+    if ( 0 == new_object_ptr )
+        {
+        //Пустой возврат без роста счётчика ошибок Lua означает, что новое
+        //описание отклонено проверками в reload_tech_object_inner. Ошибка
+        //выполнения или отсутствующая функция увеличивают счётчик ошибок.
+        if ( lua_manager::get_lua_error_count() != err_before )
+            {
+            G_LOG->warning(
+                "Reload object error - Lua reload_tech_object [%u] "
+                "unavailable.",
+                serial_number );
+            return -3;
+            }
+
+        G_LOG->warning(
+            "Reload object [%u] rejected - description failed "
+            "the Lua checks (see PAC log).",
+            serial_number );
+        return -4;
+        }
+
+    tech_object* new_object = static_cast< tech_object* >( new_object_ptr );
+
+    //Фаза 2, проверка: горячая перезагрузка не должна менять структуру
+    //работающего объекта - тип, число операций и размеры параметров с
+    //таймерами задаются описанием проекта и привязаны в prg.lua.
+    if ( new_object->get_object_type() != old_type ||
+         new_object->get_modes_count() != old_modes_count )
+        {
+        G_LOG->warning(
+            "Reload object [%u] rejected - object type or operations count "
+            "mismatch (%d/%u -> %d/%u).",
+            serial_number, old_type, old_modes_count,
+            new_object->get_object_type(), new_object->get_modes_count() );
+        return -4;
+        }
+
+    if ( new_object->par_float.get_count() != old_par_float_count ||
+         new_object->rt_par_float.get_count() != old_rt_par_float_count ||
+         new_object->par_uint.get_count() != old_par_uint_count ||
+         new_object->rt_par_uint.get_count() != old_rt_par_uint_count ||
+         new_object->timers.get_count() != old_timers_count )
+        {
+        G_LOG->warning(
+            "Reload object [%u] rejected - parameters or timers size "
+            "mismatch.",
+            serial_number );
+        return -4;
+        }
+
+    //Фаза 2, подтверждение: обновление обёртки OBJECTN отложенным объектом.
+    //До этого момента старый объект связан с обёрткой и не уничтожается
+    //сборщиком Lua.
+    if ( 1 !=
+         G_LUA_MANAGER->int_exec_lua_method( "", "reload_tech_object_commit",
+             static_cast< int >( serial_number ),
+             "int tech_object_manager::reload_object( u_int serial_number )" ) )
+        {
+        G_LOG->warning( "Reload object [%u] commit error.", serial_number );
+        return -3;
+        }
+
+    //Замена объекта в менеджере, коммуникаторе устройств и реестре ошибок.
+    tech_objects[ idx ] = new_object;
+
+    //Восстанавливаем последовательный номер нового объекта: он должен
+    //совпадать с номером прежнего объекта, иначе повторная перезагрузка
+    //по номеру [N] не найдёт объект, а интерфейс увидит другой номер.
+    new_object->set_serial_idx( old_serial );
+
+    G_DEVICE_CMMCTR->update_device( old_object, new_object );
+    G_ERRORS_MANAGER->update_tech_object( old_object, new_object );
+
+    //Старый объект не удаляем здесь: после обновления обёртки он удаляется
+    //сборщиком мусора Lua (объекты создаются в Lua и живут в Lua).
+    G_LOG->info( "Object [%u] reloaded - Ok.", serial_number );
+
+    return 0;
     }
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------

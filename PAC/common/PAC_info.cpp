@@ -2,10 +2,13 @@
 #include <string>
 #include "fmt/format.h"
 #include <inttypes.h>
+#include <limits>
 
 #include "PAC_info.h"
 #include "build_info.h"
 #include "PAC_err.h"
+
+#include "tech_def.h"
 
 #include "lua_manager.h"
 #include "bus_coupler_io.h"
@@ -284,6 +287,47 @@ int PAC_info::set_cmd( const char* prop, u_int idx, double val )
     {
     if ( strcmp( prop, "CMD" ) == 0 )
         {
+        //Команда перезагрузки объекта в виде числа CMD = BASE + номер объекта.
+        //Нумерация объектов начинается с 1, поэтому команда, равная базе,
+        //недопустима: объект с нулевым номером не существует. Верхняя граница
+        //- диапазон int: за ней номер не может существовать, а поиск объекта
+        //ответит "object not found" вместо тихого игнорирования команды.
+        if ( val > static_cast< double >( COMMANDS::RELOAD_TECH_OBJECT_BASE ) &&
+             val <= static_cast< double >( std::numeric_limits< int >::max() ) )
+            {
+            const int cmd_val = static_cast< int >( val );
+            const u_int obj_n = static_cast< u_int >(
+                cmd_val -
+                static_cast< int >( COMMANDS::RELOAD_TECH_OBJECT_BASE ) );
+            G_LOG->notice(
+                "Reload tech object [%u] (CMD=%d).", obj_n, cmd_val );
+            const int res = G_TECH_OBJECT_MNGR()->reload_object( obj_n );
+            //Ответ команды - ровно токен, зафиксированный
+            //в описании команды для клиента.
+            auto msg = "Ok";
+            if ( res == -1 )
+                {
+                msg = "object not found";
+                }
+            else if ( res == -2 )
+                {
+                msg = "object is not idle";
+                }
+            else if ( res == -3 )
+                {
+                msg = "Lua reload unavailable";
+                }
+            else if ( res == -4 )
+                {
+                msg = "reload rejected";
+                }
+            cmd_answer[ 0 ] = 0;
+            auto r = fmt::format_to_n(
+                cmd_answer, sizeof( cmd_answer ) - 1, "{}", msg );
+            *r.out = '\0';
+            return res;
+            }
+
         switch ( static_cast<COMMANDS>( static_cast<int>( val ) ) )
             {
             case COMMANDS::CLEAR_RESULT_CMD:
