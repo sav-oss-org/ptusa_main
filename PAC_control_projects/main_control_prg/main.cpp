@@ -146,7 +146,7 @@ int main( int argc, const char* argv[] )
         main_cycle();
         }
 
-    G_OPCUA_SERVER.shutdown();
+    main_shutdown();
 
     //Деинициализация дополнительных устройств.
     IOT_FINAL();

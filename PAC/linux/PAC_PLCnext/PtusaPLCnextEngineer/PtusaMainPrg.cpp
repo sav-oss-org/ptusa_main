@@ -88,7 +88,7 @@ namespace PtusaPLCnextEngineer
             main_cycle();
             }
 
-        G_OPCUA_SERVER.shutdown();
+        main_shutdown();
         }
 
     }  // end of namespace PtusaPLCnextEngineer

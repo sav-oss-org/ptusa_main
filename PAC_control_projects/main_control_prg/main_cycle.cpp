@@ -140,3 +140,12 @@ int main_cycle()
 
     return 0;
     }
+//-----------------------------------------------------------------------------
+void main_shutdown()
+    {
+    // params_manager::evaluate() откладывает сохранение до часа, поэтому при
+    // остановке последние изменения сохраняются сразу.
+    params_manager::get_instance()->save_changes();
+
+    G_OPCUA_SERVER.shutdown();
+    }
