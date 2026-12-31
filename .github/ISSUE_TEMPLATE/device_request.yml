@@ -107,12 +107,12 @@ body:
       description: |
         Provide hardware specifications if available
       placeholder: |
-        - Manufacturer: 
-        - Model/Part Number: 
-        - Voltage/Current ratings: 
-        - Communication protocol: 
-        - Response time: 
-        - Operating conditions: 
+        - Manufacturer:
+        - Model/Part Number:
+        - Voltage/Current ratings:
+        - Communication protocol:
+        - Response time:
+        - Operating conditions:
         - Datasheet link:
     validations:
       required: false
@@ -124,12 +124,12 @@ body:
       description: |
         Describe the input/output channels needed
       placeholder: |
-        Digital Outputs (DO): 
-        Digital Inputs (DI): 
-        Analog Outputs (AO): 
-        Analog Inputs (AI): 
-        Feedback signals: 
-        
+        Digital Outputs (DO):
+        Digital Inputs (DI):
+        Analog Outputs (AO):
+        Analog Inputs (AI):
+        Feedback signals:
+
         Example:
         - DO1: Main control
         - DO2: Secondary control
@@ -212,7 +212,7 @@ body:
         ```lua
         -- Device creation
         V('V101', 'My new valve', DST_V_NEW_TYPE)
-        
+
         -- Usage
         V('V101'):open()
         V('V101'):close()
@@ -229,7 +229,7 @@ body:
         Describe the control logic/behavior of the device
       placeholder: |
         State machine, timing requirements, safety interlocks, etc.
-        
+
         Example:
         - On command: activate DO1, wait for DI1 within P_ON_TIME
         - Off command: deactivate DO1, check DI2

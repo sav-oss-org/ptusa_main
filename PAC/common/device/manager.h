@@ -379,26 +379,37 @@ class device_manager : public i_Lua_save_device
     protected:
         char is_first_device[ device::C_DEVICE_TYPE_CNT ] = { 0 };
 
-        dev_stub *stub;  ///< Устройство-заглушка, фиктивное устройство.
+        dev_stub* stub;  ///< Устройство-заглушка, фиктивное устройство.
 
         struct range    ///< Диапазон устройств одного типа.
             {
-            int start_pos = -1;
-            int end_pos = -1;
+                int start_pos = -1;
+                int end_pos = -1;
             };
 
         /// Диапазоны устройств всех типов.
         range dev_types_ranges[ device::C_DEVICE_TYPE_CNT ];
 
-        int get_device_n( device::DEVICE_TYPE dev_type,
-            const char* dev_name );
+        int get_device_n( device::DEVICE_TYPE dev_type, const char* dev_name );
 
         int get_device_n( const char* dev_name );
+
+        /// @brief Сообщение о нарушении инварианта диапазона типа в момент
+        /// добавления устройства. add_io_device только дописывает устройство
+        /// в конец, поэтому инвариант проверяется индуктивно: по непрерыв-
+        /// ности диапазона и по новому имени относительно последнего имени
+        /// типа.
+        ///
+        /// @param dev_type Тип добавляемого устройства.
+        /// @param dev_name Имя добавляемого устройства.
+        /// @param new_dev_index Индекс, под которым устройство будет добавлено.
+        void check_range_addition(
+            int dev_type, const char* dev_name, int new_dev_index );
 
         std::vector< device* > project_devices; ///< Все устройства.
 
         /// @brief Единственный экземпляр класса.
-        static auto_smart_ptr < device_manager > instance;
+        static auto_smart_ptr< device_manager > instance;
 
     public:
         // @brief Добавление устройства.
@@ -411,10 +422,19 @@ class device_manager : public i_Lua_save_device
         //
         // Для тестирования.
         void clear_io_devices();
+
+        // @brief Проверка инварианта завершённой загрузки устройств.
+        //
+        // Диапазон устройств каждого типа непрерывен, а имена внутри
+        // диапазона упорядочены по strcmp. Двоичный поиск get_device_n
+        // корректен только при выполненном инварианте.
+        //
+        // @return 0, если инвариант выполнен; 1 при нарушении.
+        int check_devices_invariant();
     };
 //-----------------------------------------------------------------------------
 //-----------------------------------------------------------------------------
 ///@brief Получение менеджера устройств.
 ///
 ///@return Менеджер устройств проекта.
-    device_manager* G_DEVICE_MANAGER();
+device_manager* G_DEVICE_MANAGER();

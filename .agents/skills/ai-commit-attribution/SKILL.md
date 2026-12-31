@@ -5,13 +5,12 @@ description: Use when creating commits, issues or pull requests with AI assistan
 
 # AI commit attribution
 
-Follow `AGENTS.md`, `docs/CONTRIBUTING.md` and
-`.github/copilot-instructions.md`.
+Follow `AGENTS.md` and `docs/CONTRIBUTING.md`.
 
 - Put provenance trailers in the final paragraph of the commit message,
   with no blank line between them:
 
-  ```
+  ```text
   Co-authored-by: <agent-name> <agent-noreply-email>
   AI-assisted: <agent-name> (model: <model-name>, <execution-mode>)
   ```
@@ -24,7 +23,7 @@ Follow `AGENTS.md`, `docs/CONTRIBUTING.md` and
   provider otherwise.
 - For the Zed agent running a local model the trailers are:
 
-  ```
+  ```text
   Co-authored-by: Zed AI Agent <253101093+zed-agent@users.noreply.github.com>
   AI-assisted: Zed agent (model: <model-name>, local)
   ```
@@ -32,5 +31,5 @@ Follow `AGENTS.md`, `docs/CONTRIBUTING.md` and
 - Never line-wrap or reflow trailer lines, even when they are longer
   than 72 characters.
 - Human-only commits need no trailers.
-- Start the body of AI-created issues and pull requests with
-  `🤖 Generated with AI assistance`.
+- Start the body of AI-created issues, pull requests, comments
+  and review replies with `🤖 Generated with AI assistance`.

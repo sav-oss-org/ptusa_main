@@ -5,19 +5,38 @@
 #include <cstdio>
 
 #include "prj_mngr_tests.h"
+#include "build_info.h"
+#include "OPCUAServer.h"
 #include "PAC_info.h"
 #include "lua_manager.h"
 #include "dtime.h"
 
-const char * const PROGRAM_STARTED =
+const char* const PROGRAM_STARTED =
 #ifndef WIN_OS
     "\x1B[32m"
 #endif // !WIN_OS
-    "INFO   (6) -> Program started (version " PRODUCT_VERSION_FULL_STR ").\n"
+    "INFO   (6) -> Program started (version " PRODUCT_VERSION_FULL_STR
+    ").\n"
 #ifndef WIN_OS
     "\x1B[0m"
 #endif // !WIN_OS
     ;
+
+// The build ID line the program logs right after the start line.
+static std::string BuildIDLine()
+    {
+    std::string line;
+#ifndef WIN_OS
+    line += "\x1B[32m";
+#endif // !WIN_OS
+    line +=
+        "INFO   (6) -> Build ID: " + std::string( build_info::GetBuildID() ) +
+        ".\n";
+#ifndef WIN_OS
+    line += "\x1B[0m";
+#endif // !WIN_OS
+    return line;
+    }
 
 const char* const BUS_COUPLERS_DISABLED =
 #ifndef WIN_OS
@@ -44,7 +63,7 @@ const char* const OPC_RW =
     "\x1B[33m"
 #endif
 
-"WARNING(4) -> OPC UA server is activated (read-write).\n"
+    "WARNING(4) -> OPC UA server is activated (read-write).\n"
 #ifndef WIN_OS
     "\x1B[0m"
 #endif
@@ -65,6 +84,81 @@ const char* const OPC_ERR_ST =
     "\x1B[31m"
 #endif
     "ERROR  (3) -> Unknown OPC UA mode: 'st'. Valid values: off, r, rw.\n"
+#ifndef WIN_OS
+    "\x1B[0m"
+#endif
+    ;
+
+const char* const OPC_AUTH =
+#ifndef WIN_OS
+    "\x1B[32m"
+#endif
+    "NOTICE (5) -> OPC UA server authentication is enabled (user 'tester').\n"
+#ifndef WIN_OS
+    "\x1B[0m"
+#endif
+    ;
+
+const char* const OPC_ERR_USER_PASS =
+#ifndef WIN_OS
+    "\x1B[31m"
+#endif
+    "ERROR  (3) -> OPC UA server options '--opc_user' and '--opc_pass' "
+    "must be used together.\n"
+#ifndef WIN_OS
+    "\x1B[0m"
+#endif
+    ;
+
+const char* const OPC_ERR_EMPTY_USER =
+#ifndef WIN_OS
+    "\x1B[31m"
+#endif
+    "ERROR  (3) -> OPC UA server user name must not be empty.\n"
+#ifndef WIN_OS
+    "\x1B[0m"
+#endif
+    ;
+
+const char* const OPC_ERR_PASS_BOTH =
+#ifndef WIN_OS
+    "\x1B[31m"
+#endif
+    "ERROR  (3) -> OPC UA server options '--opc_pass' and "
+    "'--opc_pass_file' must not be used together.\n"
+#ifndef WIN_OS
+    "\x1B[0m"
+#endif
+    ;
+
+const char* const OPC_ERR_FILE_NO_USER =
+#ifndef WIN_OS
+    "\x1B[31m"
+#endif
+    "ERROR  (3) -> OPC UA server option '--opc_pass_file' requires "
+    "'--opc_user'.\n"
+#ifndef WIN_OS
+    "\x1B[0m"
+#endif
+    ;
+
+// Сообщение о файле пароля содержит имя файла, поэтому оно разбито на
+// начало и конец.
+const char* const OPC_ERR_PASS_FILE_A =
+#ifndef WIN_OS
+    "\x1B[31m"
+#endif
+    "ERROR  (3) -> OPC UA server password file '";
+
+const char* const OPC_ERR_PASS_FILE_NOT_READABLE =
+    "' is not readable.\n"
+#ifndef WIN_OS
+    "\x1B[0m"
+#endif
+    ;
+
+const char* const OPC_ERR_PASS_FILE_EMPTY =
+    "' is empty.\n"
 #ifndef WIN_OS
     "\x1B[0m"
 #endif
@@ -122,7 +216,8 @@ system.init_devices_properties = function( self )
         return 0
     end
 )";
-    EXPECT_EQ( 0, luaL_dostring( L, system_Lua_script_init_devices_properties ) );
+    EXPECT_EQ(
+        0, luaL_dostring( L, system_Lua_script_init_devices_properties ) );
     res = G_PROJECT_MANAGER->lua_load_configuration();
     ASSERT_EQ( 1, res );
 
@@ -148,7 +243,8 @@ object_manager =
     end
     }
 )";
-    EXPECT_EQ( 0, luaL_dostring( L, object_manager_Lua_script_get_objects_count ) );
+    EXPECT_EQ(
+        0, luaL_dostring( L, object_manager_Lua_script_get_objects_count ) );
     res = G_PROJECT_MANAGER->lua_load_configuration();
     ASSERT_EQ( 0, res );
 
@@ -192,36 +288,44 @@ TEST( project_manager, proc_main_params )
 Usage:
   ptusa_main.exe [OPTION...] <script>
 
-  -v, --version          Print version info
-  -d, --debug            Enable debugging
-      --no_io            No communicate with I\O nodes (default: true)
-      --read_only_io     Read only from I\O nodes (default: true)
-  -p, --port arg         Param port (default: 10000)
-  -h, --help             Print help info
-  -r, --rcrc             Reset params
-      --opc arg          OPC UA server behavior (off, r, rw)
-      --sys_path arg     Sys path (default: ./sys)
-      --path arg         Path (default: .)
-      --extra_paths arg  Extra paths (default: ./dairy-sys)
-      --sleep_time arg   Sleep time, ms (default: 2)
+  -v, --version             Print version info
+  -d, --debug               Enable debugging
+      --no_io               No communicate with I\O nodes (default: true)
+      --read_only_io        Read only from I\O nodes (default: true)
+  -p, --port arg            Param port (default: 10000)
+  -h, --help                Print help info
+  -r, --rcrc                Reset params
+      --opc arg             OPC UA server behavior (off, r, rw)
+      --opc_user arg        OPC UA server user name, no endpoint encryption
+      --opc_pass arg        OPC UA server password, no endpoint encryption
+      --opc_pass_file arg   OPC UA password file, not shown in process list
+      --sys_path arg        Sys path (default: ./sys)
+      --path arg            Path (default: .)
+      --extra_paths arg     Extra paths (default: ./dairy-sys)
+      --sleep_time arg      Sleep time, ms (default: 2)
+      --min_cycle_time arg  Minimum cycle time, ms (default: 0)
 )";
 #else
         R"(Main control program
 Usage:
   ptusa_main.exe [OPTION...] <script>
 
-  -v, --version          Print version info
-  -d, --debug            Enable debugging
-      --no_io            No communicate with I\O nodes
-      --read_only_io     Read only from I\O nodes
-  -p, --port arg         Param port (default: 10000)
-  -h, --help             Print help info
-  -r, --rcrc             Reset params
-      --opc arg          OPC UA server behavior (off, r, rw)
-      --sys_path arg     Sys path (default: ./sys)
-      --path arg         Path (default: .)
-      --extra_paths arg  Extra paths (default: ./dairy-sys)
-      --sleep_time arg   Sleep time, ms (default: 2)
+  -v, --version             Print version info
+  -d, --debug               Enable debugging
+      --no_io               No communicate with I\O nodes
+      --read_only_io        Read only from I\O nodes
+  -p, --port arg            Param port (default: 10000)
+  -h, --help                Print help info
+  -r, --rcrc                Reset params
+      --opc arg             OPC UA server behavior (off, r, rw)
+      --opc_user arg        OPC UA server user name, no endpoint encryption
+      --opc_pass arg        OPC UA server password, no endpoint encryption
+      --opc_pass_file arg   OPC UA password file, not shown in process list
+      --sys_path arg        Sys path (default: ./sys)
+      --path arg            Path (default: .)
+      --extra_paths arg     Extra paths (default: ./dairy-sys)
+      --sleep_time arg      Sleep time, ms (default: 2)
+      --min_cycle_time arg  Minimum cycle time, ms (default: 0)
 )";
 #endif // defined WIN_OS
 
@@ -233,12 +337,18 @@ Usage:
     res = G_PROJECT_MANAGER->proc_main_params( 2, argv_v );
     ASSERT_EQ( 1, res );
     output = testing::internal::GetCapturedStdout();
-    EXPECT_EQ( output, PRODUCT_VERSION_FULL_STR "\n" );
+    EXPECT_EQ( output, build_info::GetVersionText() );
+
+    // A missing script file is a usage error, not informational output.
+    const char* argv_missing[] = { "ptusa_main.exe", "no_such_script.plua" };
+    testing::internal::CaptureStdout();
+    res = G_PROJECT_MANAGER->proc_main_params( 2, argv_missing );
+    testing::internal::GetCapturedStdout();
+    ASSERT_EQ( 2, res );
 
 
     auto get_time_hook = subhook_new( reinterpret_cast<void*>( &get_time ),
-        reinterpret_cast<void*>( &get_fixed_time ),
-        SUBHOOK_64BIT_OFFSET );
+        reinterpret_cast<void*>( &get_fixed_time ), SUBHOOK_64BIT_OFFSET );
     subhook_install( get_time_hook );
 
     std::tm tm = get_time();
@@ -254,9 +364,9 @@ Usage:
     output = testing::internal::GetCapturedStdout();
     ASSERT_EQ( 0, res );
 
-    std::string debug = tmp.str() + PROGRAM_STARTED +
-        "DEBUG ON.\n" +
-        tmp.str() +
+    std::string debug =
+        tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine() +
+        "DEBUG ON.\n" + tmp.str() +
 #if !defined WIN_OS
         "\x1B[37m" +
 #endif
@@ -269,9 +379,9 @@ Usage:
 
     debug += tmp.str() +
 #ifdef WIN_OS
-        BUS_COUPLERS_DISABLED;
+             BUS_COUPLERS_DISABLED;
 #else
-        BUS_COUPLERS_ENABLED;
+             BUS_COUPLERS_ENABLED;
 #endif // WIN_OS
 
     EXPECT_EQ( output, debug );
@@ -283,13 +393,13 @@ Usage:
     output = testing::internal::GetCapturedStdout();
     ASSERT_EQ( 0, res );
 
-    debug = tmp.str() + PROGRAM_STARTED;
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
     debug += tmp.str() + OPC_OFF;
     debug += tmp.str() +
 #ifdef WIN_OS
-        BUS_COUPLERS_DISABLED;
+             BUS_COUPLERS_DISABLED;
 #else
-        BUS_COUPLERS_ENABLED;
+             BUS_COUPLERS_ENABLED;
 #endif // WIN_OS
 
     EXPECT_EQ( output, debug );
@@ -319,7 +429,7 @@ Usage:
     output = testing::internal::GetCapturedStdout();
     ASSERT_EQ( 1, res );
 
-    debug = tmp.str() + PROGRAM_STARTED;
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
     debug += tmp.str() + OPC_ERR_ST;
     EXPECT_EQ( output, debug );
 
@@ -330,13 +440,13 @@ Usage:
     output = testing::internal::GetCapturedStdout();
     ASSERT_EQ( 0, res );
 
-    debug = tmp.str() + PROGRAM_STARTED;
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
     debug += tmp.str() + OPC_RO;
     debug += tmp.str() +
 #ifdef WIN_OS
-        BUS_COUPLERS_DISABLED;
+             BUS_COUPLERS_DISABLED;
 #else
-        BUS_COUPLERS_ENABLED;
+             BUS_COUPLERS_ENABLED;
 #endif // WIN_OS
     EXPECT_EQ( output, debug );
 
@@ -347,15 +457,104 @@ Usage:
     output = testing::internal::GetCapturedStdout();
     ASSERT_EQ( 0, res );
 
-    debug = tmp.str() + PROGRAM_STARTED;
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
     debug += tmp.str() + OPC_RW;
     debug += tmp.str() +
 #ifdef WIN_OS
-        BUS_COUPLERS_DISABLED;
+             BUS_COUPLERS_DISABLED;
 #else
-        BUS_COUPLERS_ENABLED;
+             BUS_COUPLERS_ENABLED;
 #endif // WIN_OS
     EXPECT_EQ( output, debug );
+
+    // Включаем аутентификацию клиентов OPC UA сервера.
+    std::array<const char*, 5> argv_cred{ "ptusa_main.exe", "main.plua",
+        "--opc=rw", "--opc_user=tester", "--opc_pass=secret" };
+    testing::internal::CaptureStdout();
+    res = G_PROJECT_MANAGER->proc_main_params(
+        argv_cred.size(), argv_cred.data() );
+    output = testing::internal::GetCapturedStdout();
+    ASSERT_EQ( 0, res );
+
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
+    debug += tmp.str() + OPC_RW;
+    debug += tmp.str() + OPC_AUTH;
+    debug += tmp.str() +
+#ifdef WIN_OS
+             BUS_COUPLERS_DISABLED;
+#else
+             BUS_COUPLERS_ENABLED;
+#endif // WIN_OS
+    EXPECT_EQ( output, debug );
+
+    EXPECT_EQ( "tester", G_OPCUA_SERVER.get_user() );
+    EXPECT_EQ( "secret", G_OPCUA_SERVER.get_password() );
+
+    // Без параметров учётных данных сервер снова разрешает анонимные
+    // подключения.
+    std::array<const char*, 2> argv_plain{ "ptusa_main.exe", "main.plua" };
+    testing::internal::CaptureStdout();
+    res = G_PROJECT_MANAGER->proc_main_params(
+        argv_plain.size(), argv_plain.data() );
+    output = testing::internal::GetCapturedStdout();
+    ASSERT_EQ( 0, res );
+
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
+    debug += tmp.str() +
+#ifdef WIN_OS
+             BUS_COUPLERS_DISABLED;
+#else
+             BUS_COUPLERS_ENABLED;
+#endif // WIN_OS
+    EXPECT_EQ( output, debug );
+
+    EXPECT_EQ( "", G_OPCUA_SERVER.get_user() );
+    EXPECT_EQ( "", G_OPCUA_SERVER.get_password() );
+
+    // Задаем только имя пользователя без пароля - ошибка.
+    std::array<const char*, 3> argv_mismatch{ "ptusa_main.exe", "main.plua",
+        "--opc_user=tester" };
+    testing::internal::CaptureStdout();
+    res = G_PROJECT_MANAGER->proc_main_params(
+        argv_mismatch.size(), argv_mismatch.data() );
+    output = testing::internal::GetCapturedStdout();
+    ASSERT_EQ( 1, res );
+
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
+    debug += tmp.str() + OPC_ERR_USER_PASS;
+    EXPECT_EQ( output, debug );
+
+    EXPECT_EQ( "", G_OPCUA_SERVER.get_user() );
+
+    // Задаем только пароль без имени пользователя - ошибка.
+    std::array<const char*, 3> argv_pass_only{ "ptusa_main.exe", "main.plua",
+        "--opc_pass=secret" };
+    testing::internal::CaptureStdout();
+    res = G_PROJECT_MANAGER->proc_main_params(
+        argv_pass_only.size(), argv_pass_only.data() );
+    output = testing::internal::GetCapturedStdout();
+    ASSERT_EQ( 1, res );
+
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
+    debug += tmp.str() + OPC_ERR_USER_PASS;
+    EXPECT_EQ( output, debug );
+
+    EXPECT_EQ( "", G_OPCUA_SERVER.get_user() );
+
+    // Имя пользователя задано, но оно пустое - ошибка.
+    std::array<const char*, 4> argv_empty_user{ "ptusa_main.exe", "main.plua",
+        "--opc_user=", "--opc_pass=secret" };
+    testing::internal::CaptureStdout();
+    res = G_PROJECT_MANAGER->proc_main_params(
+        argv_empty_user.size(), argv_empty_user.data() );
+    output = testing::internal::GetCapturedStdout();
+    ASSERT_EQ( 1, res );
+
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
+    debug += tmp.str() + OPC_ERR_EMPTY_USER;
+    EXPECT_EQ( output, debug );
+
+    EXPECT_EQ( "", G_OPCUA_SERVER.get_user() );
 
     // Включаем работу с модулями ввода/вывода.
     argv_ex = { "ptusa_main.exe", "main.plua", "--no_io=false", "" };
@@ -364,7 +563,7 @@ Usage:
     output = testing::internal::GetCapturedStdout();
     ASSERT_EQ( 0, res );
 
-    debug = tmp.str() + PROGRAM_STARTED;
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
     debug += tmp.str() + BUS_COUPLERS_ENABLED;
 #if defined WIN_OS
     debug += tmp.str() + "WARNING(4) -> Bus couplers are read only.\n";
@@ -379,13 +578,13 @@ Usage:
     output = testing::internal::GetCapturedStdout();
     ASSERT_EQ( 0, res );
 
-    debug = tmp.str() + PROGRAM_STARTED;
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
     debug += tmp.str() + BUS_COUPLERS_ENABLED;
 #if defined WIN_OS
     debug += tmp.str() + "WARNING(4) -> Bus couplers are read only.\n";
 #else
-    debug += tmp.str() + "\x1B[33m"
-        + "WARNING(4) -> Bus couplers are read only.\n" + "\x1B[0m";
+    debug += tmp.str() + "\x1B[33m" +
+             "WARNING(4) -> Bus couplers are read only.\n" + "\x1B[0m";
 #endif
     EXPECT_EQ( output, debug );
 
@@ -397,15 +596,161 @@ Usage:
     output = testing::internal::GetCapturedStdout();
     ASSERT_EQ( 0, res );
 
-    debug = tmp.str() + PROGRAM_STARTED;
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
     debug += tmp.str() + BUS_COUPLERS_ENABLED;
     EXPECT_EQ( output, debug );
+
+    // Пароль нельзя задать одновременно параметрами --opc_pass и
+    // --opc_pass_file.
+    std::array<const char*, 5> argv_pass_both{ "ptusa_main.exe", "main.plua",
+        "--opc_user=tester", "--opc_pass=secret", "--opc_pass_file=f.txt" };
+    testing::internal::CaptureStdout();
+    res = G_PROJECT_MANAGER->proc_main_params(
+        argv_pass_both.size(), argv_pass_both.data() );
+    output = testing::internal::GetCapturedStdout();
+    ASSERT_EQ( 1, res );
+
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
+    debug += tmp.str() + OPC_ERR_PASS_BOTH;
+    EXPECT_EQ( output, debug );
+
+    // --opc_pass_file без --opc_user - ошибка.
+    std::array<const char*, 3> argv_file_no_user{ "ptusa_main.exe", "main.plua",
+        "--opc_pass_file=secret.txt" };
+    testing::internal::CaptureStdout();
+    res = G_PROJECT_MANAGER->proc_main_params(
+        argv_file_no_user.size(), argv_file_no_user.data() );
+    output = testing::internal::GetCapturedStdout();
+    ASSERT_EQ( 1, res );
+
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
+    debug += tmp.str() + OPC_ERR_FILE_NO_USER;
+    EXPECT_EQ( output, debug );
+
+    // Файлы с паролем: с одной строкой, пустой и с переводом строки
+    // Windows.
+    const std::string pass_file = "opc_pass_file.txt";
+    const std::string pass_file_empty = "opc_pass_file_empty.txt";
+    const std::string pass_file_crlf = "opc_pass_file_crlf.txt";
+    const std::string pass_file_missing = "opc_pass_file_missing.txt";
+        {
+        std::ofstream file( pass_file );
+        file << "secret" << std::endl;
+        }
+        {
+        std::ofstream file( pass_file_empty );
+        }
+        {
+        std::ofstream file( pass_file_crlf, std::ios::binary );
+        file << "secret" << char( 13 ) << char( 10 );
+        }
+    std::remove( pass_file_missing.c_str() );
+
+    const std::string user_arg = "--opc_user=tester";
+
+    // Файл с паролем отсутствует - ошибка, сервер не запускается.
+    const std::string missing_arg = "--opc_pass_file=" + pass_file_missing;
+    std::array<const char*, 4> argv_missing_file{ "ptusa_main.exe", "main.plua",
+        user_arg.c_str(), missing_arg.c_str() };
+    testing::internal::CaptureStdout();
+    res = G_PROJECT_MANAGER->proc_main_params(
+        argv_missing_file.size(), argv_missing_file.data() );
+    output = testing::internal::GetCapturedStdout();
+    ASSERT_EQ( 1, res );
+
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
+    debug += tmp.str() + OPC_ERR_PASS_FILE_A + pass_file_missing +
+             OPC_ERR_PASS_FILE_NOT_READABLE;
+    EXPECT_EQ( output, debug );
+
+    // Пустой файл с паролем - ошибка.
+    const std::string empty_arg = "--opc_pass_file=" + pass_file_empty;
+    std::array<const char*, 4> argv_empty_file{ "ptusa_main.exe", "main.plua",
+        user_arg.c_str(), empty_arg.c_str() };
+    testing::internal::CaptureStdout();
+    res = G_PROJECT_MANAGER->proc_main_params(
+        argv_empty_file.size(), argv_empty_file.data() );
+    output = testing::internal::GetCapturedStdout();
+    ASSERT_EQ( 1, res );
+
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
+    debug += tmp.str() + OPC_ERR_PASS_FILE_A + pass_file_empty +
+             OPC_ERR_PASS_FILE_EMPTY;
+    EXPECT_EQ( output, debug );
+    std::remove( pass_file_empty.c_str() );
+
+    // Пароль читается из первой строки файла.
+    const std::string pass_arg = "--opc_pass_file=" + pass_file;
+    std::array<const char*, 4> argv_pass_file{ "ptusa_main.exe", "main.plua",
+        user_arg.c_str(), pass_arg.c_str() };
+    testing::internal::CaptureStdout();
+    res = G_PROJECT_MANAGER->proc_main_params(
+        argv_pass_file.size(), argv_pass_file.data() );
+    output = testing::internal::GetCapturedStdout();
+    ASSERT_EQ( 0, res );
+
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
+    debug += tmp.str() + OPC_AUTH;
+    debug += tmp.str() +
+#ifdef WIN_OS
+             BUS_COUPLERS_DISABLED;
+#else
+             BUS_COUPLERS_ENABLED;
+#endif // WIN_OS
+    EXPECT_EQ( output, debug );
+
+    EXPECT_EQ( "tester", G_OPCUA_SERVER.get_user() );
+    EXPECT_EQ( "secret", G_OPCUA_SERVER.get_password() );
+    std::remove( pass_file.c_str() );
+
+    // Перевод строки Windows не входит в пароль.
+    const std::string crlf_arg = "--opc_pass_file=" + pass_file_crlf;
+    std::array<const char*, 4> argv_crlf_file{ "ptusa_main.exe", "main.plua",
+        user_arg.c_str(), crlf_arg.c_str() };
+    testing::internal::CaptureStdout();
+    res = G_PROJECT_MANAGER->proc_main_params(
+        argv_crlf_file.size(), argv_crlf_file.data() );
+    output = testing::internal::GetCapturedStdout();
+    ASSERT_EQ( 0, res );
+
+    EXPECT_EQ( "tester", G_OPCUA_SERVER.get_user() );
+    EXPECT_EQ( "secret", G_OPCUA_SERVER.get_password() );
+    std::remove( pass_file_crlf.c_str() );
+
+        // Пустой файл после успешного разбора
+        // не переиспользует ранее заданный пароль.
+        {
+        std::ofstream file( pass_file_empty );
+        }
+    testing::internal::CaptureStdout();
+    res = G_PROJECT_MANAGER->proc_main_params(
+        argv_empty_file.size(), argv_empty_file.data() );
+    output = testing::internal::GetCapturedStdout();
+    ASSERT_EQ( 1, res );
+
+    debug = tmp.str() + PROGRAM_STARTED + tmp.str() + BuildIDLine();
+    debug += tmp.str() + OPC_ERR_PASS_FILE_A + pass_file_empty +
+             OPC_ERR_PASS_FILE_EMPTY;
+    EXPECT_EQ( output, debug );
+
+    EXPECT_EQ( "tester", G_OPCUA_SERVER.get_user() );
+    EXPECT_EQ( "secret", G_OPCUA_SERVER.get_password() );
+    std::remove( pass_file_empty.c_str() );
 
     std::array<const char*, 14> argv_path{ "ptusa_main.exe", "--port", "20000",
         "--sys_path", "./sys/", "--path", "./", "--extra_paths", "./dairy_sys/",
         "--sleep_time", "5", "--no_io", "--read_only_io", "main.plua" };
-    res = G_PROJECT_MANAGER->proc_main_params( argv_path.size(), argv_path.data() );
+    res = G_PROJECT_MANAGER->proc_main_params(
+        argv_path.size(), argv_path.data() );
     ASSERT_EQ( 0, res );
+
+    // Опция --min_cycle_time доходит до project_manager.
+    std::array<const char*, 3> argv_min_cycle{ "ptusa_main.exe",
+        "--min_cycle_time=7", "main.plua" };
+    res = G_PROJECT_MANAGER->proc_main_params(
+        argv_min_cycle.size(), argv_min_cycle.data() );
+    ASSERT_EQ( 0, res );
+    EXPECT_EQ( 7u, G_PROJECT_MANAGER->min_cycle_time );
 
     G_PAC_INFO()->reset_params();
 
@@ -478,7 +823,8 @@ TEST( project_manager, apply_opc_mode )
 
     // Возвращаем предыдущие значения.
     G_PAC_INFO()->par[ PAC_info::P_IS_OPC_UA_SERVER_ACTIVE ] = ua_server_active;
-    G_PAC_INFO()->par[ PAC_info::P_IS_OPC_UA_SERVER_CONTROL ] = ua_server_control;
+    G_PAC_INFO()->par[ PAC_info::P_IS_OPC_UA_SERVER_CONTROL ] =
+        ua_server_control;
 
     std::remove( "main.plua" );
     }

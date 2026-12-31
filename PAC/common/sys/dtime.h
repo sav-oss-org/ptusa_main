@@ -50,6 +50,17 @@ uint32_t get_millisec();
 /// @return Разность времени в миллисекундах.
 uint32_t get_delta_millisec( uint32_t time1 );
 //-----------------------------------------------------------------------------
+#ifdef PTUSA_TEST
+/// @brief Подмена источника миллисекунд для тестов виртуального
+/// времени.
+///
+/// @param source - функция, возвращающая текущее виртуальное
+/// время в миллисекундах; nullptr - вернуть системные часы.
+/// @warning Установка не потокобезопасна и используется только
+/// в тестовом процессе.
+void set_millisec_source( uint32_t ( *source )() );
+//-----------------------------------------------------------------------------
+#endif // PTUSA_TEST
 /// @brief Ожидание заданное время.
 ///
 /// @param ms - время ожидания, мс.
@@ -61,39 +72,53 @@ void sleep_ms( u_int ms );
 extern struct tm get_time();
 //-----------------------------------------------------------------------------
 #ifdef WIN_OS
-#pragma warning(disable : 4996) // localtime to localtime_s
+#pragma warning( disable : 4996 ) // localtime to localtime_s
 #endif // WIN
 
 struct stat_time
     {
-    uint32_t all_time;
-    uint32_t cycles_cnt;
+        uint32_t all_time;
+        uint32_t cycles_cnt;
 
-    uint32_t  max_iteration_cycle_time;
-    uint32_t  min_iteration_cycle_time;
+        uint32_t max_iteration_cycle_time;
+        uint32_t min_iteration_cycle_time;
 
-    int print_cycle_last_h;
+        int print_cycle_last_h;
 
-    stat_time() : all_time( 0 ), cycles_cnt( 1 ), max_iteration_cycle_time( 0 ),
-        min_iteration_cycle_time( 10000 )
-        {
-        time_t t_ = time( 0 );
-        struct tm* timeInfo_ = localtime( &t_ );
+        stat_time() :
+            all_time( 0 ),
+            cycles_cnt( 1 ),
+            max_iteration_cycle_time( 0 ),
+            min_iteration_cycle_time( 10000 )
+            {
+            time_t t_ = time( 0 );
+            struct tm* timeInfo_ = localtime( &t_ );
 
-        print_cycle_last_h = timeInfo_->tm_hour;
-        }
+            print_cycle_last_h = timeInfo_->tm_hour;
+            }
 
-    void clear()
-        {
-        all_time = 0;
-        cycles_cnt = 1;
-        max_iteration_cycle_time = 0;
-        min_iteration_cycle_time = 10000;
-        }
+        void clear()
+            {
+            all_time = 0;
+            cycles_cnt = 1;
+            max_iteration_cycle_time = 0;
+            min_iteration_cycle_time = 10000;
+            }
     };
 
 #ifdef PTUSA_TEST
 tm get_time_next_hour();
+
+//-----------------------------------------------------------------------------
+/// @brief Получение локального времени на один час позже переданной метки.
+///
+/// Время нормализуется через @c mktime(), поэтому переход через полночь
+/// перематывает дату, день недели и день года.
+///
+/// @param current_time - исходная метка времени.
+///
+/// @return Локальное время на один час позже current_time.
+tm get_time_next_hour_from( const time_t& current_time );
 
 tm get_fixed_time();
 

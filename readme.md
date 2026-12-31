@@ -14,7 +14,7 @@
     https://img.shields.io/github/downloads/sav-oss-org/ptusa_main/total.svg)](
         https://github.com/sav-oss-org/ptusa_main/releases/)
 
-Russian readme is [here](docs/russian_readme/readme.md).
+A [Russian version of this readme](docs/ru/readme.md) is also available.
 
 Program **``ptusa_main``** directly controls technological process.
 
@@ -134,7 +134,10 @@ Or clone repository in Qt:
     New -> Import Project -> Git Clone
     specify the repository link and check the box Recursive
 
-+ Microsoft Visual Studio Community 2022
++ Microsoft Visual Studio Community 2026
+
+The `windows-VS2026-default` (Release) and `windows-VS2026-debug` configure
+presets from `CMakePresets.json` use the `Visual Studio 18 2026` generator.
 
 Before starting the project, you need to make sure that you have installed C++
 CMake tools for Windows.
@@ -143,7 +146,8 @@ C++ CMake tools for Windows are installed using:
 `Visual Studio Installer -> Development of classic applications in C++ -> C++
 CMake tools for Windows`
 
-Detailed installation information can be obtained [here](
+Detailed installation information can be obtained in the [CMake projects
+in Visual Studio documentation](
     https://docs.microsoft.com/en-us/cpp/build/cmake-projects-in-visual-studio?view=msvc-160).
 The CMake version required for the build is 3.31 and above.
 
@@ -154,9 +158,61 @@ If an error occurs after startup, then you should clear the CMake cache
 
 ### Linux ###
 
-Eclipse IDE with CMake based project on Linux.
+Requirements:
+
++ CMake 3.31 and above, Ninja;
++ GCC with C++20 support;
++ unixODBC development files (`sql.h`) for the `LuaSQL` ODBC driver, for
+  example `sudo apt-get install unixodbc-dev` on Debian and Ubuntu. Without
+  them the build fails with `sql.h: No such file or directory`.
+
+Configure and build the project with the presets from `CMakePresets.json`:
+
+```bash
+cmake --preset linux-default
+cmake --build --preset build-linux-Release
+```
+
+The binaries are placed in `bin/build/linux-default/Release/`. The
+`linux-debug` and `build-linux-Debug` presets give the Debug build.
+
+Any IDE with CMake support (for example, Eclipse IDE or Qt Creator) can open
+the root directory as a CMake project.
+
+### Running tests ###
+
+The unit tests are built as the `main_test` target. Run them with CTest from
+the build directory, so that relative paths resolve inside the build tree:
+
+```bash
+cd bin/build/linux-default
+ctest -C Release
+```
+
+A subset of tests is selected with a filter, for example
+`ctest -C Release -R params_manager`. The `T1-PLCnext-Demo_valgrind` test
+needs Valgrind installed. The testing approach is described in
+[Testing Strategy](docs/test/readme.md).
 
 ## Using PLCnext Technology C++ Toolchain in Windows ##
+
+To configure CMake for SDKs installed on the current machine, run from the
+repository root (`plcncli` must be on `PATH`):
+
+```shell
+cmake -P misc/configure_plcnext_presets.cmake
+cmake --list-presets
+```
+
+The script runs `plcncli get sdks` and generates `CMakeUserPresets.json` using
+the reported SDK paths and target versions. Select a **Local AXCF...** preset
+in Visual Studio, or use the configure/build commands printed by the script.
+On Windows it also discovers `make.exe` inside each SDK; on Linux it uses Ninja.
+Each SDK target gets a separate build directory. Run the script again after
+installing, moving or removing SDKs. It replaces its own generated presets and
+preserves other user presets. The local file is ignored by Git; shared
+`CMakePresets.json` is not modified. If an SDK is inaccessible or the CLI fails,
+the existing local file is preserved.
 
 Download the latest versions from the Phoenix Contact
 [website](https://www.phoenixcontact.com/products) (for example, from the **AXC
@@ -199,18 +255,31 @@ To run demo project you should use this command line:
 
 ### windows ###
 
-+ After building and deploying *`windows-default`* cmake-configuration:
++ After building and deploying *`windows-VS2026-default`* cmake-configuration:
 
 ```cmd
-    bin\install\windows-default\Release\ptusa_main.exe ^
+    bin\install\windows-VS2026-default\Release\ptusa_main.exe ^
     --path demo_projects/T1-PLCnext-Demo/ ^
     --sys_path demo_projects/T1-PLCnext-Demo/sys/ ^
     --debug ^
     demo_projects/T1-PLCnext-Demo/main.plua
 ```
 
-+ Launching a project in Microsoft Visual Studio Community 2022: `Select a
++ Launching a project in Microsoft Visual Studio Community 2026: `Select a
 launch item -> ptusa_main.exe`.
+
+### Linux ###
+
++ After building and deploying (`cmake --install bin/build/linux-default`)
+*`linux-default`* cmake-configuration:
+
+```bash
+bin/install/linux-default/Release/ptusa_main \
+    --path demo_projects/T1-PLCnext-Demo/ \
+    --sys_path demo_projects/T1-PLCnext-Demo/sys/ \
+    --debug \
+    demo_projects/T1-PLCnext-Demo/main.plua
+```
 
 ## Documentation ##
 
@@ -231,3 +300,6 @@ Currently documented devices:
 + [Testing Strategy](docs/test/readme.md) - Information about testing approach
 + [Code Style Guide](docs/style.md) - Coding standards and conventions
 + [Contributing Guide](docs/CONTRIBUTING.md) - How to contribute to the project
++ [Release Process](docs/RELEASE_PROCESS.md) - How CI builds releases
++ [Build All Presets](docs/BUILD_ALL.md) - How to build every preset
+  available on a machine with `misc/bi_all.sh` and `misc/bi_all.cmake`

@@ -19,8 +19,10 @@
 #include <netinet/in.h>
 
 #include <sys/wait.h>
+#include <unistd.h>
 #else
 #include <ws2tcpip.h>
+#include <process.h>
 #endif
 
 
@@ -41,12 +43,14 @@ std::string node_dev::get_A1_ipv4()
     return result;
     }
 //----------------------------------------------------------------------------
-node_dev::node_dev( const char* name ) : device( name,
-    device::DEVICE_TYPE::DT_NODE, device::DEVICE_SUB_TYPE::DST_NODE, 0 )
-    {}
+node_dev::node_dev( const char* name ) :
+    device( name, device::DEVICE_TYPE::DT_NODE,
+        device::DEVICE_SUB_TYPE::DST_NODE, 0 )
+    {
+    }
 //-----------------------------------------------------------------------------
-static std::string replace_action( const std::string& cmd,
-    std::string_view from, std::string_view to )
+static std::string replace_action(
+    const std::string& cmd, std::string_view from, std::string_view to )
     {
     std::string out{ cmd };
 
@@ -68,8 +72,8 @@ void node_dev::set_io_node( io_manager::io_node* io_node )
 
     if ( !io_node )
         {
-        G_LOG->warning( "Node '%s' - null pointer passed as I/O node.",
-            get_name() );
+        G_LOG->warning(
+            "Node '%s' - null pointer passed as I/O node.", get_name() );
         return;
         }
 
@@ -77,14 +81,19 @@ void node_dev::set_io_node( io_manager::io_node* io_node )
     if ( struct in_addr ipv4_addr;
         inet_pton( AF_INET, io_node->ip_address, &ipv4_addr ) != 1 )
         {
-        G_LOG->warning( "Node '%s' - invalid IPv4 address ('%s').",
-            get_name(), io_node->ip_address );
+        G_LOG->warning( "Node '%s' - invalid IPv4 address ('%s').", get_name(),
+            io_node->ip_address );
         return;
         }
 
     // Bind the node once the node IPv4 is validated. Controller IPv4 detection
     // is needed only for WEB forwarding rules.
     node = io_node;
+
+    // The controller is the node `A1` stored at the index `0`
+    // (see get_A1_ipv4()).
+    const auto CONTROLLER = std::as_const( *G_IO_MANAGER() ).get_node( 0 );
+    is_controller_node = node == CONTROLLER && strcmp( node->name, "A1" ) == 0;
 
     controller_ip = get_A1_ipv4();
     if ( controller_ip.empty() )
@@ -96,8 +105,7 @@ void node_dev::set_io_node( io_manager::io_node* io_node )
     if ( struct in_addr ipv4_addr;
         inet_pton( AF_INET, controller_ip.c_str(), &ipv4_addr ) != 1 )
         {
-        G_LOG->warning(
-            "Node '%s' - invalid controller IPv4 address ('%s').",
+        G_LOG->warning( "Node '%s' - invalid controller IPv4 address ('%s').",
             get_name(), controller_ip.c_str() );
         controller_ip = "";
         return;
@@ -108,14 +116,15 @@ void node_dev::set_io_node( io_manager::io_node* io_node )
 
     const std::string IPTABLES = "sudo -n /usr/sbin/iptables";
     dnat = IPTABLES + " -t nat -A PREROUTING -p tcp -d " + controller_ip +
-        " --dport " + std::to_string( port_controller_web ) +
-        " -j DNAT --to-destination " + node->ip_address + ":" + PORT_NODE_WEB;
+           " --dport " + std::to_string( port_controller_web ) +
+           " -j DNAT --to-destination " + node->ip_address + ":" +
+           PORT_NODE_WEB;
 
-    forward_in = IPTABLES + " -A FORWARD -p tcp -d " +
-        node->ip_address + " --dport " + PORT_NODE_WEB + " -j ACCEPT";
+    forward_in = IPTABLES + " -A FORWARD -p tcp -d " + node->ip_address +
+                 " --dport " + PORT_NODE_WEB + " -j ACCEPT";
 
-    masq = IPTABLES + " -t nat -A POSTROUTING -p tcp -d " +
-        node->ip_address + " --dport " + PORT_NODE_WEB + " -j MASQUERADE";
+    masq = IPTABLES + " -t nat -A POSTROUTING -p tcp -d " + node->ip_address +
+           " --dport " + PORT_NODE_WEB + " -j MASQUERADE";
 
     dnat_delete = replace_action( dnat, " -A ", " -D " );
     forward_in_delete = replace_action( forward_in, " -A ", " -D " );
@@ -148,9 +157,27 @@ void node_dev::evaluate_io()
     // Обновление состояния узла.
     if ( node )
         {
-        // Обновление состояния на основе состояния узла.
-        device::direct_set_state(
-            static_cast<int>( node->get_display_state() ) );
+        auto display_state = node->get_display_state();
+
+        if ( display_state == io_manager::io_node::DISPLAY_STATES::DST_ERROR )
+            {
+            if ( is_controller_node )
+                {
+                // Связь с узлом контроллера локальна: контроллер выполняет
+                // этот драйвер, поэтому она не может быть потеряна.
+                display_state = io_manager::io_node::DISPLAY_STATES::DST_OK;
+                }
+            else
+                {
+                // Отсутствие связи с узлом уже сообщается аварией узла
+                // ввода-вывода, поэтому устройство не должно генерировать
+                // собственную ошибку (состояние меньше нуля).
+                display_state =
+                    io_manager::io_node::DISPLAY_STATES::DST_NO_CONNECT;
+                }
+            }
+
+        device::direct_set_state( static_cast<int>( display_state ) );
         }
     else
         {
@@ -158,11 +185,33 @@ void node_dev::evaluate_io()
         }
     }
 //-----------------------------------------------------------------------------
+/// Build a private output file name for `run_cmd_exit_code()`.
+///
+/// Ctest runs every gtest case as its own `main_test` process, and
+/// parallel jobs share one working directory, so the fixed file name
+/// used before let a second command-redirecting test truncate or
+/// overwrite the file while a first test read it back. The process id
+/// suffix gives every concurrent process its own file.
+static std::filesystem::path unique_cmd_output_path()
+    {
+        // The process id cannot be alive twice at once, which keeps the
+        // names unique, and the working directory is not world-writable,
+        // unlike the system temporary directory.
+#ifdef LINUX_OS
+    const auto pid{ getpid() };
+#else
+    const auto pid{ _getpid() };
+#endif
+    return std::filesystem::path( "ptusa_cmd_" +
+                                  std::to_string( static_cast< long >( pid ) ) +
+                                  "_output.txt" );
+    }
+//-----------------------------------------------------------------------------
 int node_dev::run_cmd_exit_code( const char* cmd, int expected )
     {
     res_msg[ 0 ] = '\0';
 
-    const std::filesystem::path file_path = "ptusa_cmd_output.txt";
+    const std::filesystem::path file_path = unique_cmd_output_path();
     std::string cmd_debug{ cmd };
     cmd_debug += " > \"" + file_path.string() + "\" 2>&1";
 
@@ -200,6 +249,9 @@ int node_dev::run_cmd_exit_code( const char* cmd, int expected )
                 }
             }
         }
+
+    std::error_code remove_ec;
+    std::filesystem::remove( file_path, remove_ec );
 
     return rc;
     }
@@ -281,8 +333,8 @@ bool node_dev::check_ip_forward()
         return false;
         }
 
-    G_LOG->debug( "node_dev::check_ip_forward - net.ipv4.ip_forward=%d",
-        ip_forward );
+    G_LOG->debug(
+        "node_dev::check_ip_forward - net.ipv4.ip_forward=%d", ip_forward );
 
     if ( ip_forward != 1 )
         {
@@ -306,7 +358,7 @@ const char* node_dev::get_cmd_output()
 int node_dev::process_web_cmd( int new_web_value )
     {
     if ( dnat_delete.empty() || forward_in_delete.empty() ||
-        masq_delete.empty() )
+         masq_delete.empty() )
         {
         G_LOG->warning(
             "'%s': no iptables rules defined for web port forwarding.",
@@ -317,15 +369,15 @@ int node_dev::process_web_cmd( int new_web_value )
 #ifdef LINUX_OS
     if ( !check_sudo_available() )
         {
-        G_LOG->error( "'%s': web port command failed - %s.",
-            get_name(), node_dev::get_cmd_output() );
+        G_LOG->error( "'%s': web port command failed - %s.", get_name(),
+            node_dev::get_cmd_output() );
         return 1;
         }
 
     if ( !check_ip_forward() )
         {
-        G_LOG->error( "'%s': web port command failed - %s.",
-            get_name(), node_dev::get_cmd_output() );
+        G_LOG->error( "'%s': web port command failed - %s.", get_name(),
+            node_dev::get_cmd_output() );
         return 1;
         }
 #endif // LINUX_OS
@@ -339,7 +391,8 @@ int node_dev::process_web_cmd( int new_web_value )
             return 1;
             }
         if ( auto res =
-            ensure_rule( forward_in_check.c_str(), forward_in.c_str() ); !res )
+                 ensure_rule( forward_in_check.c_str(), forward_in.c_str() );
+            !res )
             {
             G_LOG->error( "'%s': failed to enable web port forwarding - %s.",
                 get_name(), node_dev::get_cmd_output() );
@@ -359,24 +412,27 @@ int node_dev::process_web_cmd( int new_web_value )
 
     else if ( new_web_value == 0 && web_value == 1 )
         {
-        if ( auto res = delete_all_matches( dnat_check.c_str(),
-            dnat_delete.c_str() ); !res )
+        if ( auto res =
+                 delete_all_matches( dnat_check.c_str(), dnat_delete.c_str() );
+            !res )
             {
             G_LOG->error(
                 "'%s': failed to disable web port forwarding (dnat) - %s.",
                 get_name(), node_dev::get_cmd_output() );
             return 1;
             }
-        if ( auto res = delete_all_matches( forward_in_check.c_str(),
-            forward_in_delete.c_str() ); !res )
+        if ( auto res = delete_all_matches(
+                 forward_in_check.c_str(), forward_in_delete.c_str() );
+            !res )
             {
             G_LOG->error(
                 "'%s': failed to disable web port forwarding (forward_in) - %s.",
                 get_name(), node_dev::get_cmd_output() );
             return 1;
             }
-        if ( auto res = delete_all_matches( masq_check.c_str(),
-            masq_delete.c_str() ); !res )
+        if ( auto res =
+                 delete_all_matches( masq_check.c_str(), masq_delete.c_str() );
+            !res )
             {
             G_LOG->error(
                 "'%s': failed to disable web port forwarding (masq) - %s.",
@@ -425,8 +481,8 @@ int node_dev::save_device( char* buff ) const
     {
     // LCOV_EXCL_START
     auto res_n = fmt::format_to_n( buff, MAX_COPY_SIZE,
-        "{}={{ST={}, WEB={}, STARTUP={}, IP='{}'}},\n",
-        get_name(), get_state(), web_value, startup_value, get_ip() );
+        "{}={{ST={}, WEB={}, STARTUP={}, IP='{}'}},\n", get_name(), get_state(),
+        web_value, startup_value, get_ip() );
     // LCOV_EXCL_STOP
 
     return static_cast<int>( res_n.size );

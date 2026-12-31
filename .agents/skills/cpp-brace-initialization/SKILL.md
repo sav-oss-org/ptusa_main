@@ -5,7 +5,7 @@ description: Use brace initialization for new or touched C++ code.
 
 # Modern C++ brace initialization
 
-Follow `docs/style.md` and `.github/copilot-instructions.md`.
+Follow `docs/style.md` and `AGENTS.md`.
 
 - Prefer `bool error_logged{ false };` over `bool error_logged = false;`.
 - Prefer `int count{ 0 };` over `int count = 0;`.

@@ -5,11 +5,13 @@
 #include <string.h>
 #include <stdlib.h>
 #include <filesystem>
+#include <fstream>
 
 #include <cxxopts.hpp>
 #include "fmt/format.h"
 
 #include "prj_mngr.h"
+#include "build_info.h"
 #include "bus_coupler_io.h"
 #include "device/device.h"
 #include "device/manager.h"
@@ -28,7 +30,7 @@
 extern bool G_NO_IO_NODES;
 extern bool G_READ_ONLY_IO_NODES;
 
-auto_smart_ptr < project_manager > project_manager::instance;
+auto_smart_ptr< project_manager > project_manager::instance;
 //-----------------------------------------------------------------------------
 int project_manager::proc_main_params( int argc, const char* argv[] )
     {
@@ -46,36 +48,39 @@ int project_manager::proc_main_params( int argc, const char* argv[] )
         "false";
 #endif // defined WIN_OS
 
-    options.add_options()
-        ( "v,version", "Print version info" )
-        ( "d,debug", "Enable debugging",
-            cxxopts::value<bool>()->default_value( "false" ) )
+    options.add_options()( "v,version", "Print version info" )( "d,debug",
+        "Enable debugging", cxxopts::value<bool>()->default_value( "false" ) );
 
-        ( "no_io", "No communicate with I\\O nodes",
-                cxxopts::value<bool>()->default_value( DEFAULT_NO_IO ) )
-        ( "read_only_io", "Read only from I\\O nodes",
-            cxxopts::value<bool>()->default_value( DEFAULT_NO_IO ) )
+    options.add_options()( "no_io", "No communicate with I\\O nodes",
+        cxxopts::value<bool>()->default_value( DEFAULT_NO_IO ) )(
+        "read_only_io", "Read only from I\\O nodes",
+        cxxopts::value<bool>()->default_value( DEFAULT_NO_IO ) );
 
-        ( "p,port", "Param port",
+    options.add_options()( "p,port", "Param port",
+        cxxopts::value<int>()->default_value( "10000" ) )(
+        "h,help", "Print help info" )( "r,rcrc", "Reset params" );
 
-            cxxopts::value<int>()->default_value( "10000" ) )
-        ( "h,help", "Print help info" )
-        ( "r,rcrc", "Reset params" )
+    options.add_options()( "opc", "OPC UA server behavior (off, r, rw)",
+        cxxopts::value<std::string>() )( "opc_user",
+        "OPC UA server user name, no endpoint encryption",
+        cxxopts::value<std::string>() )( "opc_pass",
+        "OPC UA server password, no endpoint encryption",
+        cxxopts::value<std::string>() )( "opc_pass_file",
+        "OPC UA password file, not shown in process list",
+        cxxopts::value<std::string>() );
 
-        ( "opc", "OPC UA server behavior (off, r, rw)",
-            cxxopts::value<std::string>() )
+    options.add_options()( "sys_path", "Sys path",
+        cxxopts::value<std::string>()->default_value( "./sys" ) )(
+        "path", "Path", cxxopts::value<std::string>()->default_value( "." ) )(
+        "extra_paths", "Extra paths",
+        cxxopts::value<std::string>()->default_value( "./dairy-sys" ) )(
+        "sleep_time", "Sleep time, ms",
+        cxxopts::value<unsigned int>()->default_value( "2" ) )(
+        "min_cycle_time", "Minimum cycle time, ms",
+        cxxopts::value<unsigned int>()->default_value( "0" ) );
 
-        ( "sys_path", "Sys path",
-            cxxopts::value<std::string>()->default_value( "./sys" ) )
-        ( "path", "Path",
-            cxxopts::value<std::string>()->default_value( "." ) )
-        ( "extra_paths", "Extra paths",
-            cxxopts::value<std::string>()->default_value( "./dairy-sys" ) )
-        ( "sleep_time", "Sleep time, ms",
-            cxxopts::value<unsigned int>()->default_value( "2" ) )
-
-        ( "script", "The script file to execute",
-            cxxopts::value<std::string>()  );
+    options.add_options()(
+        "script", "The script file to execute", cxxopts::value<std::string>() );
 
     options.parse_positional( { "script" } );
     options.positional_help( "<script>" );
@@ -84,7 +89,7 @@ int project_manager::proc_main_params( int argc, const char* argv[] )
 
     if ( result.count( "version" ) )
         {
-        fmt::print( "{}\n", PRODUCT_VERSION_FULL_STR );
+        fmt::print( "{}", build_info::GetVersionText() );
         return 1;
         }
 
@@ -99,11 +104,12 @@ int project_manager::proc_main_params( int argc, const char* argv[] )
     if ( std::error_code ec; !std::filesystem::exists( s, ec ) )
         {
         fmt::print( "Error: Script file '{}' does not exist.\n", s.string() );
-        return 1;
+        return 2;
         }
     main_script = s.lexically_normal().generic_string();
 
     G_LOG->info( "Program started (version %s).", PRODUCT_VERSION_FULL_STR );
+    G_LOG->info( "Build ID: %s.", build_info::GetBuildID() );
 
     if ( result[ "debug" ].as<bool>() )
         {
@@ -123,8 +129,8 @@ int project_manager::proc_main_params( int argc, const char* argv[] )
         if ( p > 0 )
             {
             tcp_communicator::set_port( p, p + 502 );
-            G_LOG->notice( "New tcp_communicator ports: %d [modbus %d].",
-                p, p + 502 );
+            G_LOG->notice(
+                "New tcp_communicator ports: %d [modbus %d].", p, p + 502 );
             }
         }
 
@@ -145,23 +151,123 @@ int project_manager::proc_main_params( int argc, const char* argv[] )
             }
         else
             {
-            G_LOG->error( "Unknown OPC UA mode: '%s'. "
-                "Valid values: off, r, rw.", opc_mode_arg.c_str() );
+            G_LOG->error(
+                "Unknown OPC UA mode: '%s'. "
+                "Valid values: off, r, rw.",
+                opc_mode_arg.c_str() );
             return 1;
             }
 
         log_opc_mode();
         }
 
+    if ( result.count( "opc_pass" ) && result.count( "opc_pass_file" ) )
+        {
+        G_LOG->error(
+            "OPC UA server options '--opc_pass' and "
+            "'--opc_pass_file' must not be used together." );
+        return 1;
+        }
+
+    if ( result.count( "opc_pass_file" ) && !result.count( "opc_user" ) )
+        {
+        G_LOG->error(
+            "OPC UA server option '--opc_pass_file' "
+            "requires '--opc_user'." );
+        return 1;
+        }
+
+    if ( result.count( "opc_user" ) !=
+         result.count( "opc_pass" ) + result.count( "opc_pass_file" ) )
+        {
+        G_LOG->error(
+            "OPC UA server options '--opc_user' and '--opc_pass' "
+            "must be used together." );
+        return 1;
+        }
+
+    if ( result.count( "opc_user" ) &&
+         result[ "opc_user" ].as<std::string>().empty() )
+        {
+        G_LOG->error( "OPC UA server user name must not be empty." );
+        return 1;
+        }
+
+    if ( result.count( "opc_user" ) )
+        {
+        opc_user = result[ "opc_user" ].as<std::string>();
+        if ( result.count( "opc_pass_file" ) )
+            {
+            const auto file_name = result[ "opc_pass_file" ].as<std::string>();
+            std::ifstream password_file( file_name );
+            if ( !password_file )
+                {
+                G_LOG->error(
+                    "OPC UA server password file '%s' "
+                    "is not readable.",
+                    file_name.c_str() );
+                return 1;
+                }
+
+            // Пароль читается в локальную переменную,
+            // чтобы пустой файл не смог перенять значение
+            // от предыдущего разбора параметров.
+            std::string file_pass;
+            std::getline( password_file, file_pass );
+            // Файл с паролем мог быть сохранен с переводом строки Windows.
+            if ( !file_pass.empty() && file_pass.back() == 0x0D )
+                {
+                file_pass.pop_back();
+                }
+
+            if ( file_pass.empty() )
+                {
+                G_LOG->error(
+                    "OPC UA server password file '%s' "
+                    "is empty.",
+                    file_name.c_str() );
+                return 1;
+                }
+
+            opc_pass = file_pass;
+            }
+        else
+            {
+            opc_pass = result[ "opc_pass" ].as<std::string>();
+            }
+        }
+    else
+        {
+        opc_user.clear();
+        opc_pass.clear();
+        }
+
+    if ( !opc_user.empty() )
+        {
+        G_LOG->notice(
+            "OPC UA server authentication is enabled "
+            "(user '%s').",
+            opc_user.c_str() );
+        }
+
+    G_OPCUA_SERVER.set_credentials( opc_user, opc_pass );
+
     sleep_time_ms = result[ "sleep_time" ].as<unsigned int>();
 
+    min_cycle_time = result[ "min_cycle_time" ].as<unsigned int>();
+
     // Нормализуем пути и гарантируем слеш на конце через /= "".
-    auto p_norm = std::filesystem::path(
-        result[ "path" ].as<std::string>() ).lexically_normal() / "";
-    auto s_norm = std::filesystem::path(
-        result[ "sys_path" ].as<std::string>() ).lexically_normal() / "";
-    auto e_norm = std::filesystem::path(
-        result[ "extra_paths" ].as<std::string>() ).lexically_normal() / "";
+    auto p_norm = std::filesystem::path( result[ "path" ].as<std::string>() )
+                      .lexically_normal() /
+                  "";
+    auto s_norm =
+        std::filesystem::path( result[ "sys_path" ].as<std::string>() )
+            .lexically_normal() /
+        "";
+    auto e_norm =
+        std::filesystem::path( result[ "extra_paths" ].as<std::string>() )
+            .lexically_normal() /
+        "";
 
     path = p_norm.generic_string();
     sys_path = s_norm.generic_string();
@@ -209,14 +315,14 @@ void project_manager::log_opc_mode() const
 int project_manager::apply_opc_mode( bool show_msg /* = true */ ) const
     {
     auto pac_info = G_PAC_INFO();
-    auto save_param_if_changed = [ pac_info ]( unsigned int param_idx,
-        u_int_4 value )
-        {
+    auto save_param_if_changed = [ pac_info ](
+                                     unsigned int param_idx, u_int_4 value )
+    {
         if ( pac_info->par[ param_idx ] != value )
             {
             pac_info->par.save( param_idx, value );
             }
-        };
+    };
 
     switch ( opc_mode )
         {
@@ -299,8 +405,8 @@ int project_manager::lua_load_configuration()
         }
 
     //-I/O modules data.
-    auto res = lua_manager::get_instance()->void_exec_lua_method( "system",
-        "create_io", "project_manager::lua_load_configuration()" );
+    auto res = lua_manager::get_instance()->void_exec_lua_method(
+        "system", "create_io", "project_manager::lua_load_configuration()" );
 
     if ( res ) return 1;
 
@@ -318,9 +424,19 @@ int project_manager::lua_load_configuration()
 
     //-Devices properties.
     res = lua_manager::get_instance()->void_exec_lua_method( "system",
-        "init_devices_properties", "project_manager::lua_load_configuration()" );
+        "init_devices_properties",
+        "project_manager::lua_load_configuration()" );
 
     if ( res ) return 1;
+
+    // Имена и узлы формирует EPLANNER: в диапазоне каждого типа они
+    // должны быть упорядочены по strcmp. Проверка одна на все типы,
+    // поэтому нарушение превращается в фатальную ошибку загрузки,
+    // а не в ложное «not found» при поиске существующего устройства.
+    if ( G_DEVICE_MANAGER()->check_devices_invariant() )
+        {
+        return 1;
+        }
 
     if ( G_DEBUG )
         {
@@ -352,9 +468,10 @@ int project_manager::lua_load_configuration()
     int objects_count = res;
     for ( int i = 1; i <= objects_count; i++ )
         {
-        void * res_object = lua_manager::get_instance()->user_object_exec_lua_method(
-            "object_manager", "get_object", i,
-            "project_manager::lua_load_configuration()" );
+        void* res_object =
+            lua_manager::get_instance()->user_object_exec_lua_method(
+                "object_manager", "get_object", i,
+                "project_manager::lua_load_configuration()" );
 
         if ( 0 == res_object )
             {
@@ -362,7 +479,7 @@ int project_manager::lua_load_configuration()
             return 1;
             }
 
-        G_TECH_OBJECT_MNGR()->add_tech_object( ( tech_object * ) res_object );
+        G_TECH_OBJECT_MNGR()->add_tech_object( (tech_object*)res_object );
         }
 
     if ( G_DEBUG )
@@ -381,7 +498,7 @@ int project_manager::lua_load_configuration()
 
     G_DEVICE_CMMCTR->add_device( siren_lights_manager::get_instance() );
 
-    G_DEVICE_CMMCTR->add_device( ParamsRecipeManager::getInstance());
+    G_DEVICE_CMMCTR->add_device( ParamsRecipeManager::getInstance() );
 
     if ( G_DEBUG )
         {

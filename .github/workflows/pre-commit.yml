@@ -1,0 +1,43 @@
+# Gate for the cosmetic pre-commit hooks: the tree must stay free of
+# trailing whitespace and missing final newlines, and every YAML file
+# must parse (.pre-commit-config.yaml is the source of truth). The
+# commit-check workflow owns the message, file and tag policies and
+# format.yml owns clang-format; this job runs only the three
+# cosmetic hook ids over the whole tree.
+name: 'Pre-commit check'
+
+on:
+  pull_request:
+    branches: ["master"]
+
+permissions:
+  contents: read
+
+jobs:
+  pre-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 'Checkout repository'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: 'Set up Python'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+
+      - name: 'Cache the pre-commit environments'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
+
+      - name: 'Install pinned pre-commit'
+        run: 'pip install --only-binary :all: pre-commit==4.7.0'
+
+      - name: 'Run the cosmetic hooks'
+        run: |-
+          pre-commit run trailing-whitespace --all-files
+          pre-commit run end-of-file-fixer --all-files
+          pre-commit run check-yaml --all-files

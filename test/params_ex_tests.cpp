@@ -1,11 +1,15 @@
 #include "params_ex_tests.h"
+#include "temp_cwd.h"
 
 #include "PAC_info.h"
+#include "lua_manager.h"
 
 #ifdef LINUX_OS
 #include <cerrno>
 #include <unistd.h>
 #endif
+
+#include <memory>
 
 using namespace ::testing;
 
@@ -25,17 +29,41 @@ TEST( params_manager, was_successful_init )
 
 TEST( params_manager, evaluate )
     {
+    TempCwd cwd{ "params_manager.evaluate" };
+
     auto pm = params_manager::get_instance();
     pm->init( 0x12345678 );
     pm->par->save( 1, 0xDEADBEEF );
     EXPECT_EQ( 0xDEADBEEF, pm->par[ 0 ][ params_manager::P_IS_RESET_PARAMS ] );
 
+    // При случайном порядке запуска gtest синглтон может нести счётчик
+    // записей от предыдущих тестов. Счётчик обнуляется, чтобы проверка
+    // не зависела от порядка выполнения тестов.
+    pm->reset_params_counters();
+
+    // Первая запись после запуска не должна ждать минимальный интервал между
+    // обычными записями. Это необходимо после сброса параметров из-за
+    // несовпадения их количества или CRC.
+    const auto stable_delay =
+        G_PAC_INFO()->par[ PAC_info::P_STABLE_SAVE_DELAY_MS ];
+    const auto min_interval =
+        G_PAC_INFO()->par[ PAC_info::P_MIN_SAVE_INTERVAL_MS ];
+    G_PAC_INFO()->par[ PAC_info::P_STABLE_SAVE_DELAY_MS ] = 0;
+    G_PAC_INFO()->par[ PAC_info::P_MIN_SAVE_INTERVAL_MS ] = 3'600'000;
+    const auto save_counter = pm->get_params_save_counter();
+
     pm->save();
-    pm->evaluate();
+    EXPECT_EQ( 0, pm->evaluate() );
+    EXPECT_EQ( save_counter + 1, pm->get_params_save_counter() );
+
+    G_PAC_INFO()->par[ PAC_info::P_STABLE_SAVE_DELAY_MS ] = stable_delay;
+    G_PAC_INFO()->par[ PAC_info::P_MIN_SAVE_INTERVAL_MS ] = min_interval;
     }
 
 TEST( params_manager, evaluate_saves_after_intervals )
     {
+    TempCwd cwd{ "params_manager.evaluate_saves_after_intervals" };
+
     auto pm = params_manager::get_instance();
     pm->init( 0x12345678 );
 
@@ -52,10 +80,43 @@ TEST( params_manager, evaluate_saves_after_intervals )
 
     info->par[ PAC_info::P_STABLE_SAVE_DELAY_MS ] = stable_delay;
     info->par[ PAC_info::P_MIN_SAVE_INTERVAL_MS ] = min_interval;
+    }
 
-    // Сохранённые файлы убираются, чтобы не влиять на последующие тесты.
-    std::filesystem::remove( std::filesystem::current_path() / "nvram.bin" );
-    std::filesystem::remove( std::filesystem::current_path() / "eeprom.bin" );
+TEST( params_manager, final_init_devices_before_user_init_params )
+    {
+    // Пользовательская функция user_init_params() вызывается из
+    // init_params() технологических объектов, поэтому параметры
+    // устройств из описания main.io задаются раньше. Иначе значения из
+    // user_init_params() перезаписываются при сбросе параметров (#1391).
+    TempCwd cwd{ "params_manager.final_init_devices_before_user" };
+
+    auto L = lua_open();
+    G_LUA_MANAGER->set_Lua( L );
+    // Обе функции пишут одно значение: должно остаться значение,
+    // заданное последней функцией, то есть user_init_params().
+    ASSERT_EQ( 0, luaL_dostring( L, R"(
+        value = ""
+        system = {}
+        function system:init_devices_params()
+            value = "main.io"
+        end
+        function init_params()
+            value = "user_init_params"
+        end
+        )" ) );
+
+    auto pm = params_manager::get_instance();
+    pm->init( 0 );
+    // Обнулённая контрольная сумма вызывает сброс параметров к значениям
+    // по умолчанию, как команда RESET_PARAMS (system 101).
+    pm->reset_CRC_mem();
+    pm->final_init();
+
+    lua_getglobal( L, "value" );
+    EXPECT_STREQ( "user_init_params", lua_tostring( L, -1 ) );
+    lua_pop( L, 1 );
+
+    G_LUA_MANAGER->free_Lua();
     }
 
 TEST( params_manager, reserve_params_region )
@@ -79,20 +140,25 @@ namespace
         return nullptr;
         }
 
-    size_t bad_fread( [[maybe_unused]] void* ptr,
-        [[maybe_unused]] size_t size,
-        [[maybe_unused]] size_t count,
-        [[maybe_unused]] FILE* stream )
+    size_t bad_fread( [[maybe_unused]] void* ptr, [[maybe_unused]] size_t size,
+        [[maybe_unused]] size_t count, [[maybe_unused]] FILE* stream )
         {
         return 0;
         }
 
 #ifdef LINUX_OS
-    int bad_access( [[maybe_unused]] const char* pathname,
-        [[maybe_unused]] int mode )
+    int bad_access(
+        [[maybe_unused]] const char* pathname, [[maybe_unused]] int mode )
         {
         errno = EACCES;
         return -1;
+        }
+
+    size_t bad_fwrite( [[maybe_unused]] const void* ptr,
+        [[maybe_unused]] size_t size, [[maybe_unused]] size_t count,
+        [[maybe_unused]] FILE* stream )
+        {
+        return 0;
         }
 #endif
 
@@ -101,6 +167,8 @@ namespace
 
 TEST( SRAM, constructor )
     {
+    TempCwd cwd{ "SRAM.constructor" };
+
     SRAM sram( "test_sram1.bin", DATA_SIZE );
 
     // Нет файла с параметрами, поэтому загрузка должна завершиться с ошибкой.
@@ -109,6 +177,8 @@ TEST( SRAM, constructor )
 
 TEST( SRAM, load )
     {
+    TempCwd cwd{ "SRAM.load" };
+
     auto test_file = "test_sram2.bin";
 
     SRAM good_sram( test_file, DATA_SIZE );
@@ -152,6 +222,8 @@ TEST( SRAM, load )
 
 TEST( SRAM, safe_save )
     {
+    TempCwd cwd{ "SRAM.safe_save" };
+
     SRAM good_sram( "test_sram3.bin", DATA_SIZE );
 
     auto fopen_hook = subhook_new( reinterpret_cast<void*>( &fopen ),
@@ -159,6 +231,9 @@ TEST( SRAM, safe_save )
     subhook_install( fopen_hook );
 
     EXPECT_EQ( 1, good_sram.safe_save() );
+
+    // Текст ошибки доступен вызывающему коду через get_last_error().
+    EXPECT_FALSE( good_sram.get_last_error().empty() );
 
     subhook_remove( fopen_hook );
     subhook_free( fopen_hook );
@@ -186,8 +261,8 @@ TEST( SRAM, safe_save_create_error_logged_once )
 
     const std::string marker = "Can't open file";
     size_t count = 0;
-    for ( auto pos = output.find( marker );
-        pos != std::string::npos; pos = output.find( marker, pos + 1 ) )
+    for ( auto pos = output.find( marker ); pos != std::string::npos;
+        pos = output.find( marker, pos + 1 ) )
         {
         count++;
         }
@@ -196,25 +271,102 @@ TEST( SRAM, safe_save_create_error_logged_once )
 
     // Путь в сообщении должен быть абсолютным, иначе невозможно понять,
     // в каком каталоге запрещена запись.
-    auto expected = ( std::filesystem::current_path()
-        / "test_sram4.bin.tmp" ).lexically_normal().string();
+    auto expected = ( std::filesystem::current_path() / "test_sram4.bin.tmp" )
+                        .lexically_normal()
+                        .string();
     EXPECT_NE( std::string::npos, output.find( expected ) );
     }
 
+#ifdef LINUX_OS
+TEST( SRAM, safe_save_write_error )
+    {
+    TempCwd cwd{ "SRAM.safe_save_write_error" };
+
+    SRAM sram( "test_sram9.bin", DATA_SIZE );
+
+    auto fwrite_hook = subhook_new( reinterpret_cast<void*>( &fwrite ),
+        reinterpret_cast<void*>( &bad_fwrite ), SUBHOOK_64BIT_OFFSET );
+    subhook_install( fwrite_hook );
+
+    EXPECT_EQ( 2, sram.safe_save() );
+
+    const auto error = sram.get_last_error();
+    EXPECT_NE( std::string::npos, error.find( "write error" ) );
+
+    subhook_remove( fwrite_hook );
+    subhook_free( fwrite_hook );
+
+    std::filesystem::remove( "test_sram9.bin.tmp" );
+    }
+#endif // LINUX_OS
+
 TEST( SRAM, get_directory )
     {
+    TempCwd cwd{ "SRAM.get_directory" };
+
     SRAM sram( "subdir/test_sram5.bin", DATA_SIZE );
 
-    // Путь хранится в абсолютном виде, поэтому каталог хранения файла данных
-    // не зависит от текущего каталога процесса.
-    EXPECT_EQ( std::filesystem::current_path() / "subdir",
-        sram.get_directory() );
+    // Каталог хранения возвращается в абсолютном виде: относительный
+    // путь разрешается относительно текущего каталога процесса.
+    EXPECT_EQ(
+        std::filesystem::current_path() / "subdir", sram.get_directory() );
 
     std::filesystem::remove( sram.get_directory() );
     }
 
+TEST( SRAM, relative_path_follows_current_directory )
+    {
+    // Регрессия #1689: SRAM, сконструированный в изолированном каталоге
+    // теста, должен оставаться рабочим и после удаления этого каталога.
+    // Относительный путь разрешается при каждом обращении, поэтому
+    // сохранение не привязывается к несуществующему каталогу TempCwd.
+    std::unique_ptr< SRAM > sram{};
+
+        {
+        TempCwd cwd{ "SRAM.relative_path_follows_current_directory" };
+
+        sram = std::make_unique< SRAM >( "test_sram10.bin", DATA_SIZE );
+        EXPECT_EQ( 0, sram->safe_save() );
+        EXPECT_TRUE( std::filesystem::exists( "test_sram10.bin" ) );
+        }
+
+    // Каталог TempCwd удален; сохранение должно пройти в текущий
+    // каталог без ошибки.
+    EXPECT_EQ( 0, sram->safe_save() );
+    EXPECT_TRUE( std::filesystem::exists( "test_sram10.bin" ) );
+
+    std::filesystem::remove( "test_sram10.bin" );
+    std::filesystem::remove( "test_sram10.bin.tmp" );
+    }
+
+TEST( SRAM, relative_nested_path_dir_recreated )
+    {
+    // Регрессия #1689: относительный путь во вложенный каталог.
+    // Если после конструирования объект перенесен в каталог, где
+    // вложенного пути нет, то сохранение должно создать каталог
+    // хранилища заново.
+    std::unique_ptr< SRAM > sram{};
+
+        {
+        TempCwd cwd{ "SRAM.relative_nested_path_dir_recreated" };
+
+        sram = std::make_unique< SRAM >(
+            "subdir_1690/test_sram12.bin", DATA_SIZE );
+        EXPECT_EQ( 0, sram->safe_save() );
+        }
+
+    // Текущий каталог не содержит subdir_1690; сохранение должно
+    // создать его автоматически.
+    EXPECT_EQ( 0, sram->safe_save() );
+    EXPECT_TRUE( std::filesystem::exists( "subdir_1690/test_sram12.bin" ) );
+
+    std::filesystem::remove_all( "subdir_1690" );
+    }
+
 TEST( SRAM, storage_directory_created )
     {
+    TempCwd cwd{ "SRAM.storage_directory_created" };
+
     const std::filesystem::path directory{ "test_storage_dir/nested" };
 
     std::filesystem::remove_all( "test_storage_dir" );
@@ -229,8 +381,7 @@ TEST( SRAM, storage_directory_created )
     // Перед созданием файлов права на запись в каталог проверяются, поэтому
     // сохранение в созданный каталог должно завершиться успешно.
     EXPECT_EQ( 0, sram.safe_save() );
-    EXPECT_TRUE(
-        std::filesystem::exists( directory / "test_sram6.bin" ) );
+    EXPECT_TRUE( std::filesystem::exists( directory / "test_sram6.bin" ) );
 
     std::filesystem::remove_all( "test_storage_dir" );
     }
@@ -246,20 +397,21 @@ TEST( SRAM, storage_directory_create_error_logged )
 
     testing::internal::CaptureStdout();
 
-    SRAM sram( std::filesystem::path( blocker ) / "nested/test.bin",
-        DATA_SIZE );
+    SRAM sram(
+        std::filesystem::path( blocker ) / "nested/test.bin", DATA_SIZE );
 
     auto output = testing::internal::GetCapturedStdout();
 
     std::filesystem::remove( blocker );
 
-    EXPECT_NE( std::string::npos,
-        output.find( "Can't create storage directory" ) );
+    EXPECT_NE(
+        std::string::npos, output.find( "Can't create storage directory" ) );
 
     // Сообщение должно содержать абсолютный путь каталога, иначе причину
     // отказа невозможно найти в файловой системе контроллера.
     auto expected = ( std::filesystem::current_path() / blocker / "nested" )
-        .lexically_normal().string();
+                        .lexically_normal()
+                        .string();
     EXPECT_NE( std::string::npos, output.find( expected ) );
     }
 
@@ -281,8 +433,8 @@ TEST( SRAM, storage_directory_write_error_logged )
     subhook_remove( access_hook );
     subhook_free( access_hook );
 
-    EXPECT_NE( std::string::npos,
-        output.find( "Can't write to storage directory" ) );
+    EXPECT_NE(
+        std::string::npos, output.find( "Can't write to storage directory" ) );
 
     // Причина отказа и пользователь, под которым запущен процесс, позволяют
     // отличить случай «каталог создан от root» от других отказов.

@@ -1,4 +1,5 @@
 #include <cstdio>
+#include <cinttypes>
 
 #include "dtime.h"
 #include "lua_manager.h"
@@ -37,17 +38,15 @@ int main_cycle()
     sleep_ms( G_PROJECT_MANAGER->sleep_time_ms );
 
     if ( !G_NO_IO_NODES ) G_IO_MANAGER()->read_inputs();
-    sleep_ms( G_PROJECT_MANAGER->sleep_time_ms );
 
     G_DEVICE_MANAGER()->evaluate_io();
 
     valve::evaluate();
 
     G_TECH_OBJECT_MNGR()->evaluate();
-    sleep_ms( G_PROJECT_MANAGER->sleep_time_ms );
 
-    if ( !G_NO_IO_NODES &&
-        !G_READ_ONLY_IO_NODES ) G_IO_MANAGER()->write_outputs();
+    if ( !G_NO_IO_NODES && !G_READ_ONLY_IO_NODES )
+        G_IO_MANAGER()->write_outputs();
     sleep_ms( G_PROJECT_MANAGER->sleep_time_ms );
 
     G_CMMCTR->evaluate();
@@ -92,6 +91,15 @@ int main_cycle()
     cycle_time = get_delta_millisec( st_time );
     G_PAC_INFO()->set_cycle_time( cycle_time );
 
+    const u_int min_cycle_time = G_PROJECT_MANAGER->min_cycle_time;
+
+    //A fast cycle is fine, but a cycle shorter than min_cycle_time ms is
+    //padded with sleep to limit CPU load.
+    if ( cycle_time < min_cycle_time )
+        {
+        sleep_ms( min_cycle_time - cycle_time );
+        }
+
     if ( max_iteration_cycle_time < cycle_time )
         {
         max_iteration_cycle_time = cycle_time;
@@ -104,19 +112,22 @@ int main_cycle()
 
         if ( TRESH_AVG < avg_time )
             {
-            G_LOG->alert( "Main control cycle avg time above threshold : "
-                "%4lu > %4u ms (Lua mem = %d b).",
+            G_LOG->alert(
+                "Main control cycle avg time above threshold : "
+                "%4" PRIu32 " > %4u ms (Lua mem = %d b).",
                 avg_time, TRESH_AVG,
                 lua_gc( G_LUA_MANAGER->get_Lua(), LUA_GCCOUNT, 0 ) * 1024 +
-                lua_gc( G_LUA_MANAGER->get_Lua(), LUA_GCCOUNTB, 0 ) );
+                    lua_gc( G_LUA_MANAGER->get_Lua(), LUA_GCCOUNTB, 0 ) );
             }
 
-        G_LOG->info( "Main control cycle performance : "
-            "avg = %lu, max = %4lu, tresh = %4u ms (%4u cycles, Lua mem = %d b).",
-            avg_time, max_iteration_cycle_time, TRESH_AVG,
-            cycles_per_period,
+        G_LOG->info(
+            "Main control cycle performance : "
+            "avg = %" PRIu32 ", max = %4" PRIu32
+            ", tresh = %4u ms"
+            " (%4u cycles, Lua mem = %d b).",
+            avg_time, max_iteration_cycle_time, TRESH_AVG, cycles_per_period,
             lua_gc( G_LUA_MANAGER->get_Lua(), LUA_GCCOUNT, 0 ) * 1024 +
-            lua_gc( G_LUA_MANAGER->get_Lua(), LUA_GCCOUNTB, 0 ) );
+                lua_gc( G_LUA_MANAGER->get_Lua(), LUA_GCCOUNTB, 0 ) );
 
         all_time = 0;
         cycles_cnt = 0;

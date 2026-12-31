@@ -20,8 +20,8 @@ set_target_properties(luasystem PROPERTIES
     ARCHIVE_OUTPUT_DIRECTORY  "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/system")
 
 if (WIN32)
-    target_compile_definitions(luasystem PRIVATE 
+    target_compile_definitions(luasystem PRIVATE
     _CRT_NONSTDC_NO_WARNINGS _USRDLL _WINDOWS _WINDLL)
 
-    target_link_libraries(luasystem PRIVATE advapi32 winmm bcrypt)    
+    target_link_libraries(luasystem PRIVATE advapi32 winmm bcrypt)
 endif()
