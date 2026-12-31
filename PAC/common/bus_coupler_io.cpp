@@ -851,6 +851,44 @@ int io_device::check_output_AO_node_PP_state( u_int index ) const
     return 1;  // Node is OK.
     }
 //-----------------------------------------------------------------------------
+int io_device::check_input_DI_nodes_state() const
+    {
+    // If no channels configured or tables not initialized, skip node check.
+    if ( 0 == DI_channels.count || !DI_channels.tables )
+        {
+        return 0;  // No input channels configured.
+        }
+
+    auto io_mgr = G_IO_MANAGER();
+    if ( 0 == io_mgr->get_nodes_count() )
+        {
+        return 0;  // Nodes are not initialized (tests, emulator).
+        }
+
+    for ( u_int i = 0; i < DI_channels.count; i++ )
+        {
+        // Only a channel bound to a node input buffer reads values that stop
+        // updating when the node has no connection. Channels created without
+        // a node binding must be ignored.
+        if ( !DI_channels.char_read_values ||
+             !DI_channels.char_read_values[ i ] ||
+             io_mgr->get_DI_read_data(
+                 DI_channels.tables[ i ], DI_channels.offsets[ i ] ) !=
+                 DI_channels.char_read_values[ i ] )
+            {
+            continue;
+            }
+
+        if ( io_mgr->get_node( DI_channels.tables[ i ] )->get_display_state() ==
+             io_manager::io_node::DISPLAY_STATES::DST_ERROR )
+            {
+            return -1;
+            }
+        }
+
+    return 1;  // All nodes are connected.
+    }
+//-----------------------------------------------------------------------------
 void io_device::init_channel( int type, int ch_inex, int node, int offset,
     int module_offset /*= -1*/, int logical_port /*= -1 */ )
     {
