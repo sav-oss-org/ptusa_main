@@ -35,6 +35,7 @@ const std::map<int, const char*> ERR_MSG = { { ERR_UNKNOWN_STEP,
     { ERR_RETURN_TEMP_SENSOR, "Ошибка температуры на возврате" },
     { ERR_CONCENTRATION_SENSOR, "Ошибка концентрации в возвратной трубе" },
     { ERR_WATCHDOG, "Ошибка сторожевого таймера" },
+    { ERR_SAFETY, "Сработала аварийная кнопка или реле безопасности" },
 
     { ERR_NO_DESINFECTION_MEDIUM, "Нет дезинфицирующего средства" },
     { ERR_DESINFECTION_MEDIUM_MAX_TIME,
